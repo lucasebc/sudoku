@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/game_screen.dart';
+import 'screens/menu_screen.dart';
 
 void main() {
   runApp(const SudokuApp());
@@ -17,7 +17,7 @@ class SudokuApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const GameScreen(),
+      home: const MenuScreen(),
     );
   }
 }

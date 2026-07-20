@@ -5,39 +5,74 @@
 *.swp
 .DS_Store
 .atom/
+.build/
 .buildlog/
 .history
 .svn/
+.swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# IntelliJ / Android Studio
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this is not
-# removed by default.
-# .vscode/
+# VS Code / Cursor (keep local unless the team shares launch configs)
+.vscode/
+.cursor/
 
-# Flutter/Dart/Pub related
+# Flutter / Dart / Pub
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
-/build/
+build/
+coverage/
+.widget_preview/
 
-# Symbolication related
+# Symbolication / obfuscation
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android build / local machine files
 /android/app/debug
 /android/app/profile
 /android/app/release
+**/android/.gradle/
+**/android/local.properties
+**/android/**/captures/
+**/android/.cxx/
+**/android/key.properties
+**/*.keystore
+**/*.jks
+
+# iOS / macOS generated & local
+**/ios/Flutter/ephemeral/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/**/xcuserdata/
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+**/macos/**/xcuserdata/
+
+# Desktop ephemeral
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# FVM
+.fvm/
+.fvmrc
+
+# Test / coverage extras
+.test_coverage.dart
+coverage_badge.svg

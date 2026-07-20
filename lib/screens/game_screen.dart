@@ -1,25 +1,133 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../models/difficulty.dart';
 import '../models/sudoku_board.dart';
 import '../widgets/sudoku_grid.dart';
 import '../widgets/number_pad.dart';
 
 /// The main game screen that wires together the board, grid and number pad.
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key});
+  final Difficulty difficulty;
+
+  const GameScreen({super.key, this.difficulty = Difficulty.medium});
 
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+  late Difficulty _difficulty;
   late SudokuBoard _board;
   int? _selectedRow;
   int? _selectedCol;
+  bool _draftMode = false;
+
+  Duration _elapsed = Duration.zero;
+  DateTime? _segmentStartedAt;
+  Timer? _ticker;
+  bool _timerRunning = false;
+  bool _manuallyPaused = false;
+
+  int _mistakes = 0;
+  bool _continuePromptShown = false;
+
+  /// Placeholder until the scoring system is implemented.
+  static const int _score = 0;
 
   @override
   void initState() {
     super.initState();
-    _board = SudokuBoard.generate();
+    WidgetsBinding.instance.addObserver(this);
+    _difficulty = widget.difficulty;
+    _board = SudokuBoard.generate(clues: _difficulty.clues);
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _pauseTimer();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (mounted &&
+            !_manuallyPaused &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _startTimer();
+        }
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _pauseTimer();
+        if (mounted) setState(() {});
+    }
+  }
+
+  void _startTimer() {
+    if (_manuallyPaused || _timerRunning) return;
+    _timerRunning = true;
+    _segmentStartedAt = DateTime.now();
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_timerRunning) return;
+      setState(() {});
+    });
+  }
+
+  void _pauseTimer() {
+    if (!_timerRunning) return;
+    if (_segmentStartedAt != null) {
+      _elapsed += DateTime.now().difference(_segmentStartedAt!);
+      _segmentStartedAt = null;
+    }
+    _timerRunning = false;
+    _ticker?.cancel();
+    _ticker = null;
+  }
+
+  void _toggleManualPause() {
+    setState(() {
+      if (_manuallyPaused) {
+        _manuallyPaused = false;
+        _startTimer();
+      } else {
+        _manuallyPaused = true;
+        _pauseTimer();
+      }
+    });
+  }
+
+  void _resetTimer() {
+    _pauseTimer();
+    _elapsed = Duration.zero;
+    _manuallyPaused = false;
+    _startTimer();
+  }
+
+  Duration get _displayedElapsed {
+    var total = _elapsed;
+    if (_timerRunning && _segmentStartedAt != null) {
+      total += DateTime.now().difference(_segmentStartedAt!);
+    }
+    return total;
+  }
+
+  String _formatElapsed(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
   }
 
   void _onCellTap((int, int) position) {
@@ -35,34 +143,156 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
-  void _onNumberTap(int number) {
+  Future<void> _onNumberTap(int number) async {
     if (_selectedRow == null || _selectedCol == null) return;
+    if (!_board.isEditable(_selectedRow!, _selectedCol!)) return;
+    if (_manuallyPaused) return;
+
+    final row = _selectedRow!;
+    final col = _selectedCol!;
+
+    if (_draftMode) {
+      setState(() => _board.toggleNote(row, col, number));
+      return;
+    }
+
+    final wrong = number != _board.solution[row][col];
     setState(() {
-      _board.setCell(_selectedRow!, _selectedCol!, number);
-      if (_board.isSolved) _showVictoryDialog();
+      _board.setCell(row, col, number);
+      if (wrong) _mistakes++;
+    });
+
+    if (_board.isSolved) {
+      _pauseTimer();
+      _showVictoryDialog();
+      return;
+    }
+
+    if (wrong &&
+        _mistakes == _difficulty.continuePromptAt &&
+        !_continuePromptShown) {
+      await _showContinueAfterMistakesDialog();
+    }
+  }
+
+  Future<void> _showContinueAfterMistakesDialog() async {
+    _continuePromptShown = true;
+    _pauseTimer();
+    final continuePlaying = await _confirmAction(
+      title: 'Too many mistakes',
+      message:
+          'You reached $_mistakes mistakes on ${_difficulty.label}. '
+          'Do you want to continue playing?',
+      confirmLabel: 'Continue',
+    );
+    if (!mounted) return;
+    if (!continuePlaying) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+    if (!_manuallyPaused) _startTimer();
+  }
+
+  void _onUndo() {
+    if (_manuallyPaused) return;
+    setState(() {
+      _board.undo();
     });
   }
 
-  void _onErase() {
-    if (_selectedRow == null || _selectedCol == null) return;
+  Future<void> _confirmReset() async {
+    _pauseTimer();
+    final confirmed = await _confirmAction(
+      title: 'Reset puzzle?',
+      message: 'This will clear all your answers and notes on this puzzle.',
+      confirmLabel: 'Reset',
+    );
+    if (!mounted) return;
+    if (!confirmed) {
+      if (!_manuallyPaused) _startTimer();
+      return;
+    }
     setState(() {
-      _board.clearCell(_selectedRow!, _selectedCol!);
-    });
-  }
-
-  void _newGame() {
-    setState(() {
-      _board = SudokuBoard.generate();
+      _board.reset();
       _selectedRow = null;
       _selectedCol = null;
+      _mistakes = 0;
+      _continuePromptShown = false;
     });
+    _resetTimer();
+  }
+
+  void _onHint() {
+    if (_selectedRow == null || _selectedCol == null) return;
+    if (_manuallyPaused) return;
+    setState(() {
+      if (_board.applyHint(_selectedRow!, _selectedCol!)) {
+        if (_board.isSolved) {
+          _pauseTimer();
+          _showVictoryDialog();
+        }
+      }
+    });
+  }
+
+  void _newGame({Difficulty? difficulty}) {
+    setState(() {
+      if (difficulty != null) _difficulty = difficulty;
+      _board = SudokuBoard.generate(clues: _difficulty.clues);
+      _selectedRow = null;
+      _selectedCol = null;
+      _draftMode = false;
+      _mistakes = 0;
+      _continuePromptShown = false;
+    });
+    _resetTimer();
+  }
+
+  Future<void> _goToMenu() async {
+    _pauseTimer();
+    final confirmed = await _confirmAction(
+      title: 'Back to menu?',
+      message: 'Your current progress on this puzzle will be lost.',
+      confirmLabel: 'Leave',
+    );
+    if (!mounted) return;
+    if (!confirmed) {
+      if (!_manuallyPaused) _startTimer();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Future<bool> _confirmAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   void _showVictoryDialog() {
     showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('🎉 Congratulations!'),
+        title: const Text('Congratulations!'),
         content: const Text('You solved the puzzle!'),
         actions: [
           TextButton(
@@ -70,7 +300,7 @@ class _GameScreenState extends State<GameScreen> {
               Navigator.pop(context);
               _newGame();
             },
-            child: const Text('New Game'),
+            child: const Text('Next Game'),
           ),
         ],
       ),
@@ -79,32 +309,297 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final errorsLabel = _difficulty.allowedMistakes == 0
+        ? '$_mistakes'
+        : '$_mistakes/${_difficulty.allowedMistakes}';
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sudoku'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'New Game',
-            onPressed: _newGame,
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
           child: Column(
             children: [
-              SudokuGrid(
-                board: _board,
-                selectedRow: _selectedRow,
-                selectedCol: _selectedCol,
-                onCellTap: _onCellTap,
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const statusBlockHeight = 28.0;
+                    const gap = 6.0;
+                    final side = math.min(
+                      constraints.maxWidth,
+                      constraints.maxHeight - statusBlockHeight - gap,
+                    );
+
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: _GameStatusBar(
+                              difficulty: _difficulty.label,
+                              time: _formatElapsed(_displayedElapsed),
+                              score: '$_score',
+                              errors: errorsLabel,
+                            ),
+                        ),
+                        const SizedBox(height: gap),
+                        SizedBox(
+                          width: side,
+                          height: side,
+                          child: Stack(
+                            children: [
+                              SudokuGrid(
+                                board: _board,
+                                selectedRow: _selectedRow,
+                                selectedCol: _selectedCol,
+                                onCellTap: _onCellTap,
+                              ),
+                              if (_manuallyPaused)
+                                const Positioned.fill(
+                                  child: _PauseOverlay(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: 24),
-              NumberPad(
-                onNumberTap: _onNumberTap,
-                onErase: _onErase,
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    _GameActions(
+                      onMenu: _goToMenu,
+                      onReset: _confirmReset,
+                      onHint: _onHint,
+                    ),
+                    const SizedBox(height: 10),
+                    NumberPad(
+                      onNumberTap: _onNumberTap,
+                      onUndo: _onUndo,
+                      onPauseToggle: _toggleManualPause,
+                      onDraftToggle: () =>
+                          setState(() => _draftMode = !_draftMode),
+                      draftMode: _draftMode,
+                      paused: _manuallyPaused,
+                      canUndo: _board.canUndo,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PauseOverlay extends StatelessWidget {
+  const _PauseOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return ColoredBox(
+      color: colors.surface.withOpacity(0.94),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.pause_circle_outline,
+              size: 48,
+              color: colors.primary,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Paused',
+              style: GoogleFonts.outfit(
+                fontSize: 22,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Tap play to continue',
+              style: TextStyle(
+                fontSize: 13,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GameStatusBar extends StatelessWidget {
+  final String difficulty;
+  final String time;
+  final String score;
+  final String errors;
+
+  const _GameStatusBar({
+    required this.difficulty,
+    required this.time,
+    required this.score,
+    required this.errors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _StatusItem(label: 'Diff', value: difficulty),
+        ),
+        Expanded(
+          child: _StatusItem(label: 'Time', value: time),
+        ),
+        Expanded(
+          child: _StatusItem(label: 'Score', value: score),
+        ),
+        Expanded(
+          child: _StatusItem(label: 'Errors', value: errors),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusItem extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _StatusItem({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: colors.primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.primary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GameActions extends StatelessWidget {
+  final VoidCallback onMenu;
+  final VoidCallback onReset;
+  final VoidCallback onHint;
+
+  const _GameActions({
+    required this.onMenu,
+    required this.onReset,
+    required this.onHint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ActionChip(
+            icon: Icons.home_outlined,
+            label: 'Menu',
+            onTap: onMenu,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _ActionChip(
+            icon: Icons.refresh,
+            label: 'Reset',
+            onTap: onReset,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _ActionChip(
+            icon: Icons.lightbulb_outline,
+            label: 'Hint',
+            onTap: onHint,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ActionChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.primary,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: colors.onPrimary),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onPrimary,
+                ),
               ),
             ],
           ),

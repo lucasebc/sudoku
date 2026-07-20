@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../models/sudoku_board.dart';
 
 /// Displays the 9×9 Sudoku grid.
@@ -18,33 +19,52 @@ class SudokuGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.black, width: 2.5),
-        ),
-        child: Column(
-          children: List.generate(SudokuBoard.size, (row) {
-            return Expanded(
-              child: Row(
-                children: List.generate(SudokuBoard.size, (col) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Prefer full device width; only shrink if height is too tight.
+        final side = constraints.maxHeight.isFinite &&
+                constraints.maxHeight < constraints.maxWidth
+            ? constraints.maxHeight
+            : constraints.maxWidth;
+        final fontSize = (side / SudokuBoard.size) * 0.72;
+
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            width: side,
+            height: side,
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.black, width: 2.5),
+              ),
+              child: Column(
+                children: List.generate(SudokuBoard.size, (row) {
                   return Expanded(
-                    child: _SudokuCell(
-                      cell: board.cells[row][col],
-                      isSelected: selectedRow == row && selectedCol == col,
-                      isHighlighted: _isHighlighted(row, col),
-                      showThickRight: (col + 1) % 3 == 0 && col != 8,
-                      showThickBottom: (row + 1) % 3 == 0 && row != 8,
-                      onTap: () => onCellTap((row, col)),
+                    child: Row(
+                      children: List.generate(SudokuBoard.size, (col) {
+                        return Expanded(
+                          child: _SudokuCell(
+                            cell: board.cells[row][col],
+                            isSelected:
+                                selectedRow == row && selectedCol == col,
+                            isHighlighted: _isHighlighted(row, col),
+                            showThickRight: (col + 1) % 3 == 0 && col != 8,
+                            showThickBottom: (row + 1) % 3 == 0 && row != 8,
+                            fontSize: fontSize,
+                            isUniqueNote: (number) =>
+                                board.isUniqueNote(row, col, number),
+                            onTap: () => onCellTap((row, col)),
+                          ),
+                        );
+                      }),
                     ),
                   );
                 }),
               ),
-            );
-          }),
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -66,6 +86,8 @@ class _SudokuCell extends StatelessWidget {
   final bool isHighlighted;
   final bool showThickRight;
   final bool showThickBottom;
+  final double fontSize;
+  final bool Function(int number) isUniqueNote;
   final VoidCallback onTap;
 
   const _SudokuCell({
@@ -74,6 +96,8 @@ class _SudokuCell extends StatelessWidget {
     required this.isHighlighted,
     required this.showThickRight,
     required this.showThickBottom,
+    required this.fontSize,
+    required this.isUniqueNote,
     required this.onTap,
   });
 
@@ -94,7 +118,7 @@ class _SudokuCell extends StatelessWidget {
     if (cell.isError) {
       textColor = Colors.red;
     } else if (cell.prefilled) {
-      textColor = Colors.black87;
+      textColor = Colors.grey.shade600;
     } else {
       textColor = theme.colorScheme.primary;
     }
@@ -119,14 +143,72 @@ class _SudokuCell extends StatelessWidget {
           child: cell.value != 0
               ? Text(
                   '${cell.value}',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: cell.prefilled ? FontWeight.bold : FontWeight.normal,
+                  style: GoogleFonts.outfit(
+                    fontSize: cell.prefilled ? fontSize * 0.82 : fontSize,
+                    fontWeight: FontWeight.w300,
                     color: textColor,
+                    height: 1,
                   ),
                 )
-              : null,
+              : cell.notes.isNotEmpty
+                  ? _NotesGrid(
+                      notes: cell.notes,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: fontSize * 0.42,
+                      isUniqueNote: isUniqueNote,
+                    )
+                  : null,
         ),
+      ),
+    );
+  }
+}
+
+class _NotesGrid extends StatelessWidget {
+  final Set<int> notes;
+  final Color color;
+  final double fontSize;
+  final bool Function(int number) isUniqueNote;
+
+  const _NotesGrid({
+    required this.notes,
+    required this.color,
+    required this.fontSize,
+    required this.isUniqueNote,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Column(
+        children: [
+          for (var row = 0; row < 3; row++)
+            Expanded(
+              child: Row(
+                children: [
+                  for (var col = 0; col < 3; col++)
+                    Expanded(
+                      child: Center(
+                        child: notes.contains(row * 3 + col + 1)
+                            ? Text(
+                                '${row * 3 + col + 1}',
+                                style: GoogleFonts.outfit(
+                                  fontSize: fontSize,
+                                  fontWeight: isUniqueNote(row * 3 + col + 1)
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: color,
+                                  height: 1,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
