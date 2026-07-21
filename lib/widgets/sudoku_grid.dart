@@ -19,6 +19,9 @@ class SudokuGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final outerBorder = colors.primary;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // Prefer full device width; only shrink if height is too tight.
@@ -35,7 +38,7 @@ class SudokuGrid extends StatelessWidget {
             height: side,
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.black, width: 2.5),
+                border: Border.all(color: outerBorder, width: 2.5),
               ),
               child: Column(
                 children: List.generate(SudokuBoard.size, (row) {
@@ -103,24 +106,26 @@ class _SudokuCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final thinBorder = colors.primary.withOpacity(0.35);
+    final thickBorder = colors.primary.withOpacity(0.85);
 
     Color bgColor;
     if (isSelected) {
-      bgColor = theme.colorScheme.primary.withOpacity(0.35);
+      bgColor = colors.primary.withOpacity(0.35);
     } else if (isHighlighted) {
-      bgColor = theme.colorScheme.primary.withOpacity(0.10);
+      bgColor = colors.primary.withOpacity(0.12);
     } else {
-      bgColor = Colors.white;
+      bgColor = colors.surfaceContainerLowest;
     }
 
     Color textColor;
     if (cell.isError) {
-      textColor = Colors.red;
+      textColor = colors.error;
     } else if (cell.prefilled) {
-      textColor = Colors.grey.shade600;
+      textColor = colors.onSurfaceVariant;
     } else {
-      textColor = theme.colorScheme.primary;
+      textColor = colors.primary;
     }
 
     return GestureDetector(
@@ -130,11 +135,11 @@ class _SudokuCell extends StatelessWidget {
           color: bgColor,
           border: Border(
             right: BorderSide(
-              color: Colors.black,
+              color: showThickRight ? thickBorder : thinBorder,
               width: showThickRight ? 2.5 : 0.5,
             ),
             bottom: BorderSide(
-              color: Colors.black,
+              color: showThickBottom ? thickBorder : thinBorder,
               width: showThickBottom ? 2.5 : 0.5,
             ),
           ),
@@ -153,7 +158,7 @@ class _SudokuCell extends StatelessWidget {
               : cell.notes.isNotEmpty
                   ? _NotesGrid(
                       notes: cell.notes,
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                       fontSize: fontSize * 0.42,
                       isUniqueNote: isUniqueNote,
                     )

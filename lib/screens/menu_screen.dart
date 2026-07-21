@@ -4,7 +4,14 @@ import 'game_screen.dart';
 
 /// Entry screen: pick a difficulty and start a game.
 class MenuScreen extends StatelessWidget {
-  const MenuScreen({super.key});
+  final ThemeMode themeMode;
+  final VoidCallback onToggleTheme;
+
+  const MenuScreen({
+    super.key,
+    required this.themeMode,
+    required this.onToggleTheme,
+  });
 
   void _startGame(BuildContext context, Difficulty difficulty) {
     Navigator.of(context).push(
@@ -17,14 +24,23 @@ class MenuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = themeMode == ThemeMode.dark;
 
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton.filledTonal(
+                  tooltip: isDark ? 'Light theme' : 'Dark theme',
+                  onPressed: onToggleTheme,
+                  icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                ),
+              ),
               const Spacer(),
               Text(
                 'Sudoku',
