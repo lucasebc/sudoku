@@ -12,5 +12,6 @@ void main() {
     expect(find.text('Medium'), findsOneWidget);
     expect(find.text('Hard'), findsOneWidget);
     expect(find.text('Expert'), findsOneWidget);
+    expect(find.text('Extreme'), findsOneWidget);
   });
 }

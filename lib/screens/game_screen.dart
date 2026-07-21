@@ -11,8 +11,13 @@ import '../widgets/number_pad.dart';
 /// The main game screen that wires together the board, grid and number pad.
 class GameScreen extends StatefulWidget {
   final Difficulty difficulty;
+  final SudokuBoard? initialBoard;
 
-  const GameScreen({super.key, this.difficulty = Difficulty.medium});
+  const GameScreen({
+    super.key,
+    this.difficulty = Difficulty.medium,
+    this.initialBoard,
+  });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -24,6 +29,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int? _selectedRow;
   int? _selectedCol;
   bool _draftMode = false;
+  bool _generating = false;
 
   Duration _elapsed = Duration.zero;
   DateTime? _segmentStartedAt;
@@ -42,7 +48,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _difficulty = widget.difficulty;
-    _board = SudokuBoard.generate(clues: _difficulty.clues);
+    _board = widget.initialBoard ??
+        SudokuBoard.generateWithClues(_difficulty.clues);
     _startTimer();
   }
 
@@ -223,6 +230,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _onHint() {
+    if (_difficulty == Difficulty.extreme) return;
     if (_selectedRow == null || _selectedCol == null) return;
     if (_manuallyPaused) return;
     setState(() {
@@ -235,17 +243,61 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     });
   }
 
-  void _newGame({Difficulty? difficulty}) {
-    setState(() {
-      if (difficulty != null) _difficulty = difficulty;
-      _board = SudokuBoard.generate(clues: _difficulty.clues);
-      _selectedRow = null;
-      _selectedCol = null;
-      _draftMode = false;
-      _mistakes = 0;
-      _continuePromptShown = false;
-    });
-    _resetTimer();
+  Future<void> _newGame({Difficulty? difficulty}) async {
+    if (_generating) return;
+    setState(() => _generating = true);
+    _pauseTimer();
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Generating puzzle…'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final nextDifficulty = difficulty ?? _difficulty;
+      final board =
+          await SudokuBoard.generateAsync(difficulty: nextDifficulty);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      setState(() {
+        _difficulty = nextDifficulty;
+        _board = board;
+        _selectedRow = null;
+        _selectedCol = null;
+        _draftMode = false;
+        _mistakes = 0;
+        _continuePromptShown = false;
+      });
+      _resetTimer();
+    } catch (error, stack) {
+      debugPrint('Puzzle generation failed: $error\n$stack');
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      if (!_manuallyPaused) _startTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not generate puzzle. Try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
   }
 
   Future<void> _goToMenu() async {
@@ -374,6 +426,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       onMenu: _goToMenu,
                       onReset: _confirmReset,
                       onHint: _onHint,
+                      hintEnabled: _difficulty != Difficulty.extreme,
                     ),
                     const SizedBox(height: 10),
                     NumberPad(
@@ -526,11 +579,13 @@ class _GameActions extends StatelessWidget {
   final VoidCallback onMenu;
   final VoidCallback onReset;
   final VoidCallback onHint;
+  final bool hintEnabled;
 
   const _GameActions({
     required this.onMenu,
     required this.onReset,
     required this.onHint,
+    this.hintEnabled = true,
   });
 
   @override
@@ -558,6 +613,7 @@ class _GameActions extends StatelessWidget {
             icon: Icons.lightbulb_outline,
             label: 'Hint',
             onTap: onHint,
+            enabled: hintEnabled,
           ),
         ),
       ],
@@ -569,36 +625,42 @@ class _ActionChip extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
 
   const _ActionChip({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final bg = enabled ? colors.primary : colors.surfaceContainerHighest;
+    final fg = enabled
+        ? colors.onPrimary
+        : colors.onSurface.withOpacity(0.35);
 
     return Material(
-      color: colors.primary,
+      color: bg,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 22, color: colors.onPrimary),
+              Icon(icon, size: 22, color: fg),
               const SizedBox(height: 2),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: colors.onPrimary,
+                  color: fg,
                 ),
               ),
             ],

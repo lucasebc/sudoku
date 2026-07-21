@@ -1,5 +1,13 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
+import 'difficulty.dart';
+import '../sudoku/sudoku_generator.dart';
+import '../sudoku/statistics.dart';
+import '../sudoku/hint_engine.dart';
+import '../sudoku/grid_utils.dart';
+
 /// Represents the state of a single Sudoku cell.
 enum CellState { prefilled, user, empty }
 
@@ -27,21 +35,60 @@ class SudokuCell {
   }
 }
 
-/// Contains all game logic for generating, solving and validating a Sudoku puzzle.
+/// Contains game state and player actions for a Sudoku puzzle.
 class SudokuBoard {
   static const int size = 9;
   static const int boxSize = 3;
 
   final List<List<SudokuCell>> cells;
   final List<List<int>> solution;
+  final PuzzleStatistics? statistics;
   final List<_BoardSnapshot> _history = [];
 
-  SudokuBoard._(this.cells, this.solution);
+  SudokuBoard._(this.cells, this.solution, {this.statistics});
 
-  /// Creates a new Sudoku board with a generated puzzle.
-  factory SudokuBoard.generate({int clues = 36}) {
-    final solution = _generateSolution();
-    final puzzle = _createPuzzle(solution, clues);
+  /// Creates a board aimed at [difficulty] using [SudokuGenerator].
+  /// Prefer [generateAsync] on the UI thread to avoid freezes.
+  factory SudokuBoard.generate({Difficulty difficulty = Difficulty.medium}) {
+    final generated = SudokuGenerator().generate(difficulty);
+    return SudokuBoard.fromGenerated(generated);
+  }
+
+  /// Generates off the UI isolate.
+  static Future<SudokuBoard> generateAsync({
+    Difficulty difficulty = Difficulty.medium,
+  }) async {
+    final generated = await compute(generatePuzzleForDifficulty, difficulty);
+    return SudokuBoard.fromGenerated(generated);
+  }
+
+  /// Builds a board from a [GeneratedPuzzle].
+  factory SudokuBoard.fromGenerated(GeneratedPuzzle generated) {
+    final cells = List.generate(
+      size,
+      (r) => List.generate(
+        size,
+        (c) {
+          final value = generated.puzzle[r][c];
+          return SudokuCell(
+            value: value,
+            prefilled: value != 0,
+          );
+        },
+      ),
+    );
+    return SudokuBoard._(
+      cells,
+      generated.solution,
+      statistics: generated.statistics,
+    );
+  }
+
+  /// Legacy helper: dig to an exact clue count (tests / tooling).
+  factory SudokuBoard.generateWithClues(int clues) {
+    final rng = Random();
+    final solution = _generateSolution(rng);
+    final puzzle = _createPuzzle(solution, clues, rng);
     return SudokuBoard._(puzzle, solution);
   }
 
@@ -76,10 +123,20 @@ class SudokuBoard {
     return !cells[row][col].prefilled && !isCorrect(row, col);
   }
 
-  /// Fills [row],[col] with the correct solution value. Returns false if the
-  /// cell is prefilled or already correct.
+  /// Applies a logical hint when possible; otherwise fills from the solution.
   bool applyHint(int row, int col) {
     if (!isEditable(row, col)) return false;
+
+    final puzzle = [
+      for (var r = 0; r < size; r++)
+        [for (var c = 0; c < size; c++) cells[r][c].value],
+    ];
+    final hint = HintEngine().nextPlacement(puzzle);
+    if (hint != null) {
+      setCell(hint.row, hint.col, hint.value);
+      return true;
+    }
+
     setCell(row, col, solution[row][col]);
     return true;
   }
@@ -268,59 +325,37 @@ class SudokuBoard {
   }
 
   // ---------------------------------------------------------------------------
-  // Puzzle generation helpers
+  // Legacy generation helpers (exact clue count)
   // ---------------------------------------------------------------------------
 
-  /// Generates a fully solved, valid Sudoku grid.
-  static List<List<int>> _generateSolution() {
-    final grid = List.generate(size, (_) => List.filled(size, 0));
-    _fillGrid(grid, Random());
+  static List<List<int>> _generateSolution(Random rng) {
+    final grid = GridUtils.empty();
+    bool fill() {
+      for (int row = 0; row < size; row++) {
+        for (int col = 0; col < size; col++) {
+          if (grid[row][col] != 0) continue;
+          final numbers = List.generate(size, (i) => i + 1)..shuffle(rng);
+          for (final num in numbers) {
+            if (!GridUtils.isValidPlacement(grid, row, col, num)) continue;
+            grid[row][col] = num;
+            if (fill()) return true;
+            grid[row][col] = 0;
+          }
+          return false;
+        }
+      }
+      return true;
+    }
+
+    fill();
     return grid;
   }
 
-  static bool _fillGrid(List<List<int>> grid, Random rng) {
-    for (int row = 0; row < size; row++) {
-      for (int col = 0; col < size; col++) {
-        if (grid[row][col] != 0) continue;
-        final numbers = List.generate(size, (i) => i + 1)..shuffle(rng);
-        for (final num in numbers) {
-          if (_isValidPlacement(grid, row, col, num)) {
-            grid[row][col] = num;
-            if (_fillGrid(grid, rng)) return true;
-            grid[row][col] = 0;
-          }
-        }
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static bool _isValidPlacement(
-      List<List<int>> grid, int row, int col, int num) {
-    // Row check.
-    for (int c = 0; c < size; c++) {
-      if (grid[row][c] == num) return false;
-    }
-    // Column check.
-    for (int r = 0; r < size; r++) {
-      if (grid[r][col] == num) return false;
-    }
-    // Box check.
-    final boxRow = (row ~/ boxSize) * boxSize;
-    final boxCol = (col ~/ boxSize) * boxSize;
-    for (int r = boxRow; r < boxRow + boxSize; r++) {
-      for (int c = boxCol; c < boxCol + boxSize; c++) {
-        if (grid[r][c] == num) return false;
-      }
-    }
-    return true;
-  }
-
-  /// Creates a puzzle by removing cells from [solution] until [clues] remain.
   static List<List<SudokuCell>> _createPuzzle(
-      List<List<int>> solution, int clues) {
-    final rng = Random();
+    List<List<int>> solution,
+    int clues,
+    Random rng,
+  ) {
     final positions = [
       for (int r = 0; r < size; r++)
         for (int c = 0; c < size; c++) [r, c]
