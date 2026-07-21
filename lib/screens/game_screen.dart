@@ -26,8 +26,8 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late Difficulty _difficulty;
   late SudokuBoard _board;
-  int? _selectedRow;
-  int? _selectedCol;
+  final Set<(int, int)> _selectedCells = {};
+  (int, int)? _highlightAnchor;
   bool _draftMode = false;
   bool _generating = false;
 
@@ -140,28 +140,61 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _onCellTap((int, int) position) {
     final (row, col) = position;
     setState(() {
-      if (_selectedRow == row && _selectedCol == col) {
-        _selectedRow = null;
-        _selectedCol = null;
+      if (_draftMode) {
+        // Each tap starts a fresh selection (multi-select is via drag).
+        if (_selectedCells.length == 1 && _selectedCells.contains(position)) {
+          _clearSelection();
+        } else if (_board.isEditable(row, col)) {
+          _selectedCells
+            ..clear()
+            ..add(position);
+          _highlightAnchor = position;
+        }
       } else {
-        _selectedRow = row;
-        _selectedCol = col;
+        if (_selectedCells.length == 1 && _selectedCells.contains(position)) {
+          _clearSelection();
+        } else {
+          _selectedCells
+            ..clear()
+            ..add(position);
+          _highlightAnchor = position;
+        }
       }
     });
   }
 
+  void _onSelectionDragStart() {
+    if (!_draftMode) return;
+    setState(_clearSelection);
+  }
+
+  void _onCellDragged((int, int) position) {
+    if (!_draftMode) return;
+    final (row, col) = position;
+    if (!_board.isEditable(row, col)) return;
+    setState(() {
+      _selectedCells.add(position);
+      _highlightAnchor = position;
+    });
+  }
+
+  void _clearSelection() {
+    _selectedCells.clear();
+    _highlightAnchor = null;
+  }
+
   Future<void> _onNumberTap(int number) async {
-    if (_selectedRow == null || _selectedCol == null) return;
-    if (!_board.isEditable(_selectedRow!, _selectedCol!)) return;
     if (_manuallyPaused) return;
 
-    final row = _selectedRow!;
-    final col = _selectedCol!;
-
     if (_draftMode) {
-      setState(() => _board.toggleNote(row, col, number));
+      if (_selectedCells.isEmpty) return;
+      setState(() => _board.toggleNoteOnCells(_selectedCells, number));
       return;
     }
+
+    if (_selectedCells.length != 1) return;
+    final (row, col) = _selectedCells.first;
+    if (!_board.isEditable(row, col)) return;
 
     final wrong = number != _board.solution[row][col];
     setState(() {
@@ -221,8 +254,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     setState(() {
       _board.reset();
-      _selectedRow = null;
-      _selectedCol = null;
+      _clearSelection();
       _mistakes = 0;
       _continuePromptShown = false;
     });
@@ -231,10 +263,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _onHint() {
     if (_difficulty == Difficulty.extreme) return;
-    if (_selectedRow == null || _selectedCol == null) return;
+    if (_highlightAnchor == null) return;
     if (_manuallyPaused) return;
+    final (row, col) = _highlightAnchor!;
     setState(() {
-      if (_board.applyHint(_selectedRow!, _selectedCol!)) {
+      if (_board.applyHint(row, col)) {
         if (_board.isSolved) {
           _pauseTimer();
           _showVictoryDialog();
@@ -280,8 +313,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       setState(() {
         _difficulty = nextDifficulty;
         _board = board;
-        _selectedRow = null;
-        _selectedCol = null;
+        _clearSelection();
         _draftMode = false;
         _mistakes = 0;
         _continuePromptShown = false;
@@ -401,9 +433,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             children: [
                               SudokuGrid(
                                 board: _board,
-                                selectedRow: _selectedRow,
-                                selectedCol: _selectedCol,
+                                selectedCells: _selectedCells,
+                                highlightAnchor: _highlightAnchor,
+                                draftMode: _draftMode,
                                 onCellTap: _onCellTap,
+                                onSelectionDragStart: _onSelectionDragStart,
+                                onCellDragged: _onCellDragged,
                               ),
                               if (_manuallyPaused)
                                 const Positioned.fill(
@@ -433,8 +468,22 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       onNumberTap: _onNumberTap,
                       onUndo: _onUndo,
                       onPauseToggle: _toggleManualPause,
-                      onDraftToggle: () =>
-                          setState(() => _draftMode = !_draftMode),
+                      onDraftToggle: () {
+                        setState(() {
+                          _draftMode = !_draftMode;
+                          if (!_draftMode) {
+                            // Keep at most one cell when leaving draft mode.
+                            if (_selectedCells.length > 1) {
+                              final keep = _highlightAnchor ??
+                                  _selectedCells.first;
+                              _selectedCells
+                                ..clear()
+                                ..add(keep);
+                              _highlightAnchor = keep;
+                            }
+                          }
+                        });
+                      },
                       draftMode: _draftMode,
                       paused: _manuallyPaused,
                       canUndo: _board.canUndo,

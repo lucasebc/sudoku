@@ -143,15 +143,34 @@ class SudokuBoard {
 
   /// Toggles a draft/note digit in an empty (or user) non-prefilled cell.
   void toggleNote(int row, int col, int number) {
-    if (!isEditable(row, col)) return;
+    toggleNoteOnCells([(row, col)], number);
+  }
+
+  /// Batch toggle [number] on all editable [cells] with a single history entry.
+  ///
+  /// If every editable target already has [number], removes it from all;
+  /// otherwise adds it to those that don't have it yet.
+  void toggleNoteOnCells(Iterable<(int, int)> positions, int number) {
+    final targets = [
+      for (final (row, col) in positions)
+        if (isEditable(row, col)) (row, col),
+    ];
+    if (targets.isEmpty) return;
+
+    final allHave = targets.every(
+      (pos) => cells[pos.$1][pos.$2].notes.contains(number),
+    );
+
     _pushHistory();
-    final cell = cells[row][col];
-    cell.value = 0;
-    cell.isError = false;
-    if (cell.notes.contains(number)) {
-      cell.notes.remove(number);
-    } else {
-      cell.notes.add(number);
+    for (final (row, col) in targets) {
+      final cell = cells[row][col];
+      cell.value = 0;
+      cell.isError = false;
+      if (allHave) {
+        cell.notes.remove(number);
+      } else {
+        cell.notes.add(number);
+      }
     }
     _validateBoard();
   }
