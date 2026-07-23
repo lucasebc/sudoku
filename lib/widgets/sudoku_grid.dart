@@ -7,7 +7,11 @@ class SudokuGrid extends StatefulWidget {
   final SudokuBoard board;
   final Set<(int, int)> selectedCells;
   final (int, int)? highlightAnchor;
+  final int? highlightedDigit;
   final bool draftMode;
+  final (int, int)? feedbackCell;
+  final bool feedbackCorrect;
+  final int feedbackToken;
   final ValueChanged<(int, int)> onCellTap;
   final VoidCallback onSelectionDragStart;
   final ValueChanged<(int, int)> onCellDragged;
@@ -17,7 +21,11 @@ class SudokuGrid extends StatefulWidget {
     required this.board,
     required this.selectedCells,
     required this.highlightAnchor,
+    this.highlightedDigit,
     required this.draftMode,
+    this.feedbackCell,
+    this.feedbackCorrect = false,
+    this.feedbackToken = 0,
     required this.onCellTap,
     required this.onSelectionDragStart,
     required this.onCellDragged,
@@ -178,11 +186,18 @@ class _SudokuGridState extends State<SudokuGrid> {
                               selectionBorder: _selectionBorder(row, col),
                               selectionCorners: _selectionCorners(row, col),
                               isHighlighted: _isHighlighted(row, col),
+                              matchesDigit: widget.highlightedDigit != null &&
+                                  widget.board.cells[row][col].value ==
+                                      widget.highlightedDigit,
+                              highlightedDigit: widget.highlightedDigit,
                               showThickRight: (col + 1) % 3 == 0 && col != 8,
                               showThickBottom: (row + 1) % 3 == 0 && row != 8,
                               fontSize: fontSize,
                               isUniqueNote: (number) =>
                                   widget.board.isUniqueNote(row, col, number),
+                              playFeedback: widget.feedbackCell == (row, col),
+                              feedbackCorrect: widget.feedbackCorrect,
+                              feedbackToken: widget.feedbackToken,
                             ),
                           );
                         }),
@@ -231,16 +246,21 @@ class _SelectionCorners {
   bool get any => topLeft || topRight || bottomLeft || bottomRight;
 }
 
-class _SudokuCell extends StatelessWidget {
+class _SudokuCell extends StatefulWidget {
   final SudokuCell cell;
   final bool isSelected;
   final _SelectionBorder selectionBorder;
   final _SelectionCorners selectionCorners;
   final bool isHighlighted;
+  final bool matchesDigit;
+  final int? highlightedDigit;
   final bool showThickRight;
   final bool showThickBottom;
   final double fontSize;
   final bool Function(int number) isUniqueNote;
+  final bool playFeedback;
+  final bool feedbackCorrect;
+  final int feedbackToken;
 
   const _SudokuCell({
     required this.cell,
@@ -248,11 +268,62 @@ class _SudokuCell extends StatelessWidget {
     required this.selectionBorder,
     required this.selectionCorners,
     required this.isHighlighted,
+    required this.matchesDigit,
+    required this.highlightedDigit,
     required this.showThickRight,
     required this.showThickBottom,
     required this.fontSize,
     required this.isUniqueNote,
+    required this.playFeedback,
+    required this.feedbackCorrect,
+    required this.feedbackToken,
   });
+
+  @override
+  State<_SudokuCell> createState() => _SudokuCellState();
+}
+
+class _SudokuCellState extends State<_SudokuCell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  late final Animation<double> _shake;
+  bool _correctFeedback = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1, end: 1.12), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.12, end: 1), weight: 60),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _shake = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: -3.5), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -3.5, end: 3.5), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 3.5, end: -2.5), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: -2.5, end: 0), weight: 1),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void didUpdateWidget(covariant _SudokuCell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playFeedback &&
+        widget.feedbackToken != oldWidget.feedbackToken) {
+      _correctFeedback = widget.feedbackCorrect;
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -261,18 +332,20 @@ class _SudokuCell extends StatelessWidget {
     final thickBorder = colors.primary.withOpacity(0.85);
 
     Color bgColor;
-    if (isSelected) {
+    if (widget.isSelected) {
       bgColor = colors.primary.withOpacity(0.35);
-    } else if (isHighlighted) {
+    } else if (widget.matchesDigit) {
+      bgColor = colors.primary.withOpacity(0.18);
+    } else if (widget.isHighlighted) {
       bgColor = colors.primary.withOpacity(0.12);
     } else {
       bgColor = colors.surfaceContainerLowest;
     }
 
     Color textColor;
-    if (cell.isError) {
+    if (widget.cell.isError) {
       textColor = colors.error;
-    } else if (cell.prefilled) {
+    } else if (widget.cell.prefilled) {
       textColor = colors.onSurfaceVariant;
     } else {
       textColor = colors.primary;
@@ -282,68 +355,107 @@ class _SudokuCell extends StatelessWidget {
     const borderWidth = 2.0;
     final edge = BorderSide(color: colors.primary, width: borderWidth);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: Border(
-          right: BorderSide(
-            color: showThickRight ? thickBorder : thinBorder,
-            width: showThickRight ? 2.5 : 0.5,
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final flash = _controller.isAnimating
+            ? (_correctFeedback
+                    ? const Color(0xFF2E7D32)
+                    : colors.error)
+                .withOpacity(0.22 * (1 - _controller.value))
+            : null;
+        final dx = (!_correctFeedback && _controller.isAnimating)
+            ? _shake.value
+            : 0.0;
+        final scale = (_correctFeedback && _controller.isAnimating)
+            ? _scale.value
+            : 1.0;
+
+        return Transform.translate(
+          offset: Offset(dx, 0),
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              decoration: BoxDecoration(
+                color: flash != null
+                    ? Color.alphaBlend(flash, bgColor)
+                    : bgColor,
+                border: Border(
+                  right: BorderSide(
+                    color: widget.showThickRight ? thickBorder : thinBorder,
+                    width: widget.showThickRight ? 2.5 : 0.5,
+                  ),
+                  bottom: BorderSide(
+                    color: widget.showThickBottom ? thickBorder : thinBorder,
+                    width: widget.showThickBottom ? 2.5 : 0.5,
+                  ),
+                ),
+              ),
+              child: child,
+            ),
           ),
-          bottom: BorderSide(
-            color: showThickBottom ? thickBorder : thinBorder,
-            width: showThickBottom ? 2.5 : 0.5,
-          ),
-        ),
-      ),
+        );
+      },
       child: Stack(
         fit: StackFit.expand,
         children: [
           Container(
             margin: EdgeInsets.only(
-              top: selectionBorder.top ? inset : 0,
-              right: selectionBorder.right ? inset : 0,
-              bottom: selectionBorder.bottom ? inset : 0,
-              left: selectionBorder.left ? inset : 0,
+              top: widget.selectionBorder.top ? inset : 0,
+              right: widget.selectionBorder.right ? inset : 0,
+              bottom: widget.selectionBorder.bottom ? inset : 0,
+              left: widget.selectionBorder.left ? inset : 0,
             ),
-            decoration: selectionBorder.any
+            decoration: widget.selectionBorder.any
                 ? BoxDecoration(
                     border: Border(
-                      top: selectionBorder.top ? edge : BorderSide.none,
-                      right: selectionBorder.right ? edge : BorderSide.none,
-                      bottom: selectionBorder.bottom ? edge : BorderSide.none,
-                      left: selectionBorder.left ? edge : BorderSide.none,
+                      top: widget.selectionBorder.top
+                          ? edge
+                          : BorderSide.none,
+                      right: widget.selectionBorder.right
+                          ? edge
+                          : BorderSide.none,
+                      bottom: widget.selectionBorder.bottom
+                          ? edge
+                          : BorderSide.none,
+                      left: widget.selectionBorder.left
+                          ? edge
+                          : BorderSide.none,
                     ),
                   )
                 : null,
             child: Center(
-              child: cell.value != 0
+              child: widget.cell.value != 0
                   ? Text(
-                      '${cell.value}',
+                      '${widget.cell.value}',
                       style: GoogleFonts.outfit(
-                        fontSize: cell.prefilled ? fontSize * 0.82 : fontSize,
+                        fontSize: widget.cell.prefilled
+                            ? widget.fontSize * 0.82
+                            : widget.fontSize,
                         fontWeight: FontWeight.w300,
                         color: textColor,
                         height: 1,
                       ),
                     )
-                  : cell.notes.isNotEmpty
+                  : widget.cell.notes.isNotEmpty
                       ? _NotesGrid(
-                          notes: cell.notes,
+                          notes: widget.cell.notes,
                           color: colors.onSurfaceVariant,
-                          fontSize: fontSize * 0.42,
-                          isUniqueNote: isUniqueNote,
+                          highlightColor: colors.primary,
+                          fontSize: widget.fontSize * 0.42,
+                          highlightedDigit: widget.highlightedDigit,
+                          isUniqueNote: widget.isUniqueNote,
                         )
                       : null,
             ),
           ),
-          if (selectionCorners.any)
+          if (widget.selectionCorners.any)
             CustomPaint(
               painter: _InvertedCornerPainter(
                 color: colors.primary,
                 inset: inset,
                 borderWidth: borderWidth,
-                corners: selectionCorners,
+                corners: widget.selectionCorners,
               ),
             ),
         ],
@@ -446,13 +558,17 @@ class _InvertedCornerPainter extends CustomPainter {
 class _NotesGrid extends StatelessWidget {
   final Set<int> notes;
   final Color color;
+  final Color highlightColor;
   final double fontSize;
+  final int? highlightedDigit;
   final bool Function(int number) isUniqueNote;
 
   const _NotesGrid({
     required this.notes,
     required this.color,
+    required this.highlightColor,
     required this.fontSize,
+    required this.highlightedDigit,
     required this.isUniqueNote,
   });
 
@@ -470,16 +586,28 @@ class _NotesGrid extends StatelessWidget {
                     Expanded(
                       child: Center(
                         child: notes.contains(row * 3 + col + 1)
-                            ? Text(
-                                '${row * 3 + col + 1}',
-                                style: GoogleFonts.outfit(
-                                  fontSize: fontSize,
-                                  fontWeight: isUniqueNote(row * 3 + col + 1)
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: color,
-                                  height: 1,
-                                ),
+                            ? Builder(
+                                builder: (context) {
+                                  final number = row * 3 + col + 1;
+                                  final isMatch =
+                                      highlightedDigit == number;
+                                  return Text(
+                                    '$number',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: fontSize *
+                                          (isMatch ? 1.08 : 1),
+                                      fontWeight: isMatch
+                                          ? FontWeight.w700
+                                          : isUniqueNote(number)
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                      color: isMatch
+                                          ? highlightColor
+                                          : color,
+                                      height: 1,
+                                    ),
+                                  );
+                                },
                               )
                             : null,
                       ),

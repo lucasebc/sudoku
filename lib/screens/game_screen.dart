@@ -30,6 +30,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   (int, int)? _highlightAnchor;
   bool _draftMode = false;
   bool _generating = false;
+  bool _leavePromptOpen = false;
 
   Duration _elapsed = Duration.zero;
   DateTime? _segmentStartedAt;
@@ -40,8 +41,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _mistakes = 0;
   bool _continuePromptShown = false;
 
+  /// Cell that should play a brief correct/wrong fill animation.
+  (int, int)? _feedbackCell;
+  bool _feedbackCorrect = false;
+  int _feedbackToken = 0;
+
   /// Placeholder until the scoring system is implemented.
   static const int _score = 0;
+
+  /// Digit to emphasize in notes when a filled cell is selected.
+  int? get _highlightedDigit {
+    final anchor = _highlightAnchor;
+    if (anchor == null) return null;
+    final value = _board.cells[anchor.$1][anchor.$2].value;
+    return value == 0 ? null : value;
+  }
 
   @override
   void initState() {
@@ -138,13 +152,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _onCellTap((int, int) position) {
-    final (row, col) = position;
     setState(() {
       if (_draftMode) {
         // Each tap starts a fresh selection (multi-select is via drag).
+        // Filled cells are selectable for highlight, but notes won't change them.
         if (_selectedCells.length == 1 && _selectedCells.contains(position)) {
           _clearSelection();
-        } else if (_board.isEditable(row, col)) {
+        } else {
           _selectedCells
             ..clear()
             ..add(position);
@@ -170,8 +184,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _onCellDragged((int, int) position) {
     if (!_draftMode) return;
-    final (row, col) = position;
-    if (!_board.isEditable(row, col)) return;
     setState(() {
       _selectedCells.add(position);
       _highlightAnchor = position;
@@ -200,6 +212,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     setState(() {
       _board.setCell(row, col, number);
       if (wrong) _mistakes++;
+      _feedbackCell = (row, col);
+      _feedbackCorrect = !wrong;
+      _feedbackToken++;
     });
 
     if (_board.isSolved) {
@@ -266,14 +281,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_highlightAnchor == null) return;
     if (_manuallyPaused) return;
     final (row, col) = _highlightAnchor!;
+    var solved = false;
     setState(() {
       if (_board.applyHint(row, col)) {
-        if (_board.isSolved) {
-          _pauseTimer();
-          _showVictoryDialog();
-        }
+        _feedbackCell = (row, col);
+        _feedbackCorrect = true;
+        _feedbackToken++;
+        solved = _board.isSolved;
       }
     });
+    if (solved) {
+      _pauseTimer();
+      _showVictoryDialog();
+    }
   }
 
   Future<void> _newGame({Difficulty? difficulty}) async {
@@ -333,18 +353,25 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _goToMenu() async {
+    if (_leavePromptOpen) return;
+    _leavePromptOpen = true;
     _pauseTimer();
     final confirmed = await _confirmAction(
       title: 'Back to menu?',
       message: 'Your current progress on this puzzle will be lost.',
       confirmLabel: 'Leave',
     );
+    _leavePromptOpen = false;
     if (!mounted) return;
     if (!confirmed) {
       if (!_manuallyPaused) _startTimer();
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  Future<void> _onSystemPop() async {
+    await _goToMenu();
   }
 
   Future<bool> _confirmAction({
@@ -373,21 +400,107 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _showVictoryDialog() {
-    showDialog<void>(
+    showGeneralDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Congratulations!'),
-        content: const Text('You solved the puzzle!'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _newGame();
-            },
-            child: const Text('Next Game'),
+      barrierDismissible: false,
+      barrierLabel: 'Victory',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 450),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+        );
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(scale: curved, child: child),
+        );
+      },
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final colors = Theme.of(context).colorScheme;
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 28),
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.shadow.withOpacity(0.25),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.6, end: 1),
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.elasticOut,
+                      builder: (context, value, child) => Transform.scale(
+                        scale: value,
+                        child: child,
+                      ),
+                      child: Icon(
+                        Icons.emoji_events_outlined,
+                        size: 56,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Congratulations!',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'You solved the puzzle in '
+                      '${_formatElapsed(_displayedElapsed)}.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w400,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _newGame();
+                        },
+                        child: const Text('Next Game'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      },
+                      child: const Text('Back to menu'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -397,7 +510,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         ? '$_mistakes'
         : '$_mistakes/${_difficulty.allowedMistakes}';
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _onSystemPop();
+      },
+      child: Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
@@ -435,7 +554,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 board: _board,
                                 selectedCells: _selectedCells,
                                 highlightAnchor: _highlightAnchor,
+                                highlightedDigit: _highlightedDigit,
                                 draftMode: _draftMode,
+                                feedbackCell: _feedbackCell,
+                                feedbackCorrect: _feedbackCorrect,
+                                feedbackToken: _feedbackToken,
                                 onCellTap: _onCellTap,
                                 onSelectionDragStart: _onSelectionDragStart,
                                 onCellDragged: _onCellDragged,
@@ -495,6 +618,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ),
         ),
       ),
+    ),
     );
   }
 }
