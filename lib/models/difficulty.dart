@@ -57,6 +57,15 @@ enum Difficulty {
   final int minClues;
   final int maxClues;
 
+  /// Player-score multiplier from Sistema_Pontuacao_Sudoku.md.
+  double get scoreMultiplier => switch (this) {
+        Difficulty.easy => 1.0,
+        Difficulty.medium => 1.1,
+        Difficulty.hard => 1.2,
+        Difficulty.expert => 1.3,
+        Difficulty.extreme => 1.5,
+      };
+
   /// Mistake count that triggers the continue popup.
   int get continuePromptAt => allowedMistakes + 1;
 

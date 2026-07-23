@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/difficulty.dart';
+import '../models/game_score.dart';
 import '../models/sudoku_board.dart';
 import '../widgets/sudoku_grid.dart';
 import '../widgets/number_pad.dart';
+import 'game_summary_screen.dart';
 
 /// The main game screen that wires together the board, grid and number pad.
 class GameScreen extends StatefulWidget {
@@ -46,8 +48,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _feedbackCorrect = false;
   int _feedbackToken = 0;
 
-  /// Placeholder until the scoring system is implemented.
-  static const int _score = 0;
+  final GameScore _gameScore = GameScore();
 
   /// Digit to emphasize in notes when a filled cell is selected.
   int? get _highlightedDigit {
@@ -200,7 +201,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
     if (_draftMode) {
       if (_selectedCells.isEmpty) return;
-      setState(() => _board.toggleNoteOnCells(_selectedCells, number));
+      setState(() {
+        _gameScore.markNotesUsed();
+        _board.toggleNoteOnCells(_selectedCells, number);
+      });
       return;
     }
 
@@ -211,7 +215,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final wrong = number != _board.solution[row][col];
     setState(() {
       _board.setCell(row, col, number);
-      if (wrong) _mistakes++;
+      if (wrong) {
+        _mistakes++;
+        _gameScore.registerMistake();
+      } else {
+        _gameScore.registerCorrect(
+          row: row,
+          col: col,
+          board: _board,
+          difficulty: _difficulty,
+        );
+      }
       _feedbackCell = (row, col);
       _feedbackCorrect = !wrong;
       _feedbackToken++;
@@ -219,7 +233,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
     if (_board.isSolved) {
       _pauseTimer();
-      _showVictoryDialog();
+      await _finishGame();
       return;
     }
 
@@ -272,6 +286,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _clearSelection();
       _mistakes = 0;
       _continuePromptShown = false;
+      _gameScore.reset();
     });
     _resetTimer();
   }
@@ -284,7 +299,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     var solved = false;
     setState(() {
       if (_board.applyHint(row, col)) {
-        _feedbackCell = (row, col);
+        (int, int) flashAt = (row, col);
+        if (_gameScore.registerCorrect(
+              row: row,
+              col: col,
+              board: _board,
+              difficulty: _difficulty,
+              fromHint: true,
+            ) ==
+            null) {
+          final other = _awardAnyNewCorrectFromHint();
+          if (other != null) flashAt = other;
+        }
+        _feedbackCell = flashAt;
         _feedbackCorrect = true;
         _feedbackToken++;
         solved = _board.isSolved;
@@ -292,8 +319,26 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     });
     if (solved) {
       _pauseTimer();
-      _showVictoryDialog();
+      _finishGame();
     }
+  }
+
+  /// Fallback when HintEngine fills a cell other than the selection.
+  (int, int)? _awardAnyNewCorrectFromHint() {
+    for (var r = 0; r < SudokuBoard.size; r++) {
+      for (var c = 0; c < SudokuBoard.size; c++) {
+        if (!_board.isCorrect(r, c)) continue;
+        final award = _gameScore.registerCorrect(
+          row: r,
+          col: c,
+          board: _board,
+          difficulty: _difficulty,
+          fromHint: true,
+        );
+        if (award != null) return (r, c);
+      }
+    }
+    return null;
   }
 
   Future<void> _newGame({Difficulty? difficulty}) async {
@@ -337,6 +382,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _draftMode = false;
         _mistakes = 0;
         _continuePromptShown = false;
+        _gameScore.reset();
       });
       _resetTimer();
     } catch (error, stack) {
@@ -399,108 +445,52 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return result ?? false;
   }
 
-  void _showVictoryDialog() {
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: 'Victory',
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 450),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutBack,
-        );
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(scale: curved, child: child),
-        );
-      },
-      pageBuilder: (context, animation, secondaryAnimation) {
-        final colors = Theme.of(context).colorScheme;
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 28),
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.shadow.withOpacity(0.25),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.6, end: 1),
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.elasticOut,
-                      builder: (context, value, child) => Transform.scale(
-                        scale: value,
-                        child: child,
-                      ),
-                      child: Icon(
-                        Icons.emoji_events_outlined,
-                        size: 56,
-                        color: colors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Congratulations!',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w600,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'You solved the puzzle in '
-                      '${_formatElapsed(_displayedElapsed)}.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _newGame();
-                        },
-                        child: const Text('Next Game'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                      },
-                      child: const Text('Back to menu'),
-                    ),
-                  ],
-                ),
-              ),
+  Future<void> _finishGame() async {
+    _gameScore.applyCompletionBonuses(
+      difficulty: _difficulty,
+      elapsed: _displayedElapsed,
+    );
+    if (mounted) setState(() {});
+
+    final result = _gameScore.toResult(
+      difficulty: _difficulty,
+      elapsed: _displayedElapsed,
+    );
+
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 420),
+        reverseTransitionDuration: const Duration(milliseconds: 280),
+        pageBuilder: (context, animation, secondaryAnimation) {
+          return GameSummaryScreen(
+            result: result,
+            onNextGame: () {
+              Navigator.of(context).pop();
+              _newGame();
+            },
+            onBackToMenu: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+          );
+        },
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.06),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -540,8 +530,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           child: _GameStatusBar(
                               difficulty: _difficulty.label,
                               time: _formatElapsed(_displayedElapsed),
-                              score: '$_score',
-                              errors: errorsLabel,
+                              score: _gameScore.score,
+                              errors: _mistakes,
+                              errorsLabel: errorsLabel,
                             ),
                         ),
                         const SizedBox(height: gap),
@@ -668,14 +659,16 @@ class _PauseOverlay extends StatelessWidget {
 class _GameStatusBar extends StatelessWidget {
   final String difficulty;
   final String time;
-  final String score;
-  final String errors;
+  final int score;
+  final int errors;
+  final String errorsLabel;
 
   const _GameStatusBar({
     required this.difficulty,
     required this.time,
     required this.score,
     required this.errors,
+    required this.errorsLabel,
   });
 
   @override
@@ -689,35 +682,102 @@ class _GameStatusBar extends StatelessWidget {
           child: _StatusItem(label: 'Time', value: time),
         ),
         Expanded(
-          child: _StatusItem(label: 'Score', value: score),
+          child: _StatusItem(
+            label: 'Score',
+            value: '$score',
+            animateKey: score,
+            pulseKind: _StatusPulse.positive,
+          ),
         ),
         Expanded(
-          child: _StatusItem(label: 'Errors', value: errors),
+          child: _StatusItem(
+            label: 'Errors',
+            value: errorsLabel,
+            animateKey: errors,
+            pulseKind: _StatusPulse.negative,
+          ),
         ),
       ],
     );
   }
 }
 
-class _StatusItem extends StatelessWidget {
+enum _StatusPulse { none, positive, negative }
+
+class _StatusItem extends StatefulWidget {
   final String label;
   final String value;
+  final Object? animateKey;
+  final _StatusPulse pulseKind;
 
   const _StatusItem({
     required this.label,
     required this.value,
+    this.animateKey,
+    this.pulseKind = _StatusPulse.none,
   });
+
+  @override
+  State<_StatusItem> createState() => _StatusItemState();
+}
+
+class _StatusItemState extends State<_StatusItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  Object? _lastKey;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastKey = widget.animateKey;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1, end: 1.18), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 1.18, end: 1), weight: 65),
+    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    // Skip the initial mount pulse.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ready = true;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatusItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_ready &&
+        widget.animateKey != null &&
+        widget.animateKey != _lastKey) {
+      _lastKey = widget.animateKey;
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final pulseColor = switch (widget.pulseKind) {
+      _StatusPulse.positive => const Color(0xFF2E7D32),
+      _StatusPulse.negative => colors.error,
+      _StatusPulse.none => colors.primary,
+    };
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          label,
+          widget.label,
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
@@ -725,22 +785,39 @@ class _StatusItem extends StatelessWidget {
           ),
         ),
         Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: colors.primary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.primary,
-              ),
-            ),
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final t = _controller.isAnimating ? (1 - _controller.value) : 0.0;
+              final bg = Color.alphaBlend(
+                pulseColor.withOpacity(0.18 * t),
+                colors.primary.withOpacity(0.12),
+              );
+              final fg = Color.lerp(colors.primary, pulseColor, t * 0.85)!;
+              return Transform.scale(
+                scale: widget.pulseKind == _StatusPulse.none
+                    ? 1
+                    : _scale.value,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    widget.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
