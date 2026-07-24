@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_labels.dart';
 import '../models/difficulty.dart';
 import '../models/game_score.dart';
 import '../models/sudoku_board.dart';
@@ -251,12 +253,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Future<void> _showContinueAfterMistakesDialog() async {
     _continuePromptShown = true;
     _pauseTimer();
+    final l10n = AppLocalizations.of(context);
     final continuePlaying = await _confirmAction(
-      title: 'Too many mistakes',
-      message:
-          'You reached $_mistakes mistakes on ${_difficulty.label}. '
-          'Do you want to continue playing?',
-      confirmLabel: 'Continue',
+      title: l10n.gameTooManyMistakesTitle,
+      message: l10n.gameTooManyMistakesMessage(
+        _mistakes,
+        difficultyLabel(l10n, _difficulty),
+      ),
+      confirmLabel: l10n.gameContinue,
     );
     if (!mounted) return;
     if (!continuePlaying) {
@@ -275,10 +279,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   Future<void> _confirmReset() async {
     _pauseTimer();
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirmAction(
-      title: 'Reset puzzle?',
-      message: 'This will clear all your answers and notes on this puzzle.',
-      confirmLabel: 'Reset',
+      title: l10n.gameResetTitle,
+      message: l10n.gameResetMessage,
+      confirmLabel: l10n.gameReset,
     );
     if (!mounted) return;
     if (!confirmed) {
@@ -304,10 +309,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_difficulty.hintLimit <= 0) return;
     if (_hintsUsed >= _difficulty.hintLimit) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'No hints left ($_hintsUsed/${_difficulty.hintLimit}).',
+            l10n.gameNoHintsLeft(_hintsUsed, _difficulty.hintLimit),
           ),
         ),
       );
@@ -318,7 +324,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (hint == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hint available right now.')),
+        SnackBar(content: Text(AppLocalizations.of(context).gameNoHintAvailable)),
       );
       return;
     }
@@ -381,22 +387,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_generating) return;
     setState(() => _generating = true);
     _pauseTimer();
+    final l10n = AppLocalizations.of(context);
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const PopScope(
+      builder: (_) => PopScope(
         canPop: false,
         child: Center(
           child: Card(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Generating puzzle…'),
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(l10n.gameGenerating),
                 ],
               ),
             ),
@@ -430,7 +437,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       Navigator.of(context).pop();
       if (!_manuallyPaused) _startTimer();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not generate puzzle. Try again.')),
+        SnackBar(content: Text(l10n.gameGenerateFailed)),
       );
     } finally {
       if (mounted) setState(() => _generating = false);
@@ -441,10 +448,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_leavePromptOpen) return;
     _leavePromptOpen = true;
     _pauseTimer();
+    final l10n = AppLocalizations.of(context);
     final confirmed = await _confirmAction(
-      title: 'Back to menu?',
-      message: 'Your current progress on this puzzle will be lost.',
-      confirmLabel: 'Leave',
+      title: l10n.gameLeaveTitle,
+      message: l10n.gameLeaveMessage,
+      confirmLabel: l10n.gameLeave,
     );
     _leavePromptOpen = false;
     if (!mounted) return;
@@ -464,6 +472,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     required String message,
     required String confirmLabel,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -472,7 +481,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.gameCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -535,6 +544,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final errorsLabel = _difficulty.allowedMistakes == 0
         ? '$_mistakes'
         : '$_mistakes/${_difficulty.allowedMistakes}';
@@ -567,7 +577,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: _GameStatusBar(
-                              difficulty: _difficulty.label,
+                              difficulty: difficultyLabel(l10n, _difficulty),
                               time: _formatElapsed(_displayedElapsed),
                               score: _gameScore.score,
                               errors: _mistakes,
@@ -621,8 +631,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                           _hintsUsed < _difficulty.hintLimit &&
                           !_manuallyPaused,
                       hintLabel: _difficulty.hintLimit <= 0
-                          ? 'Hint'
-                          : 'Hint (${_difficulty.hintLimit - _hintsUsed})',
+                          ? l10n.gameHint
+                          : l10n.gameHintWithCount(
+                              _difficulty.hintLimit - _hintsUsed,
+                            ),
                     ),
                     const SizedBox(height: 10),
                     if (_pendingHint != null)
@@ -688,6 +700,7 @@ class _HintCoachPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return Material(
       color: colors.surfaceContainerHighest,
@@ -706,7 +719,10 @@ class _HintCoachPanel extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${hint.technique.label} · ${hint.value}',
+                      l10n.gameHintTechniqueValue(
+                        techniqueLabel(l10n, hint.technique),
+                        hint.value,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
@@ -717,7 +733,7 @@ class _HintCoachPanel extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Dismiss',
+                    tooltip: l10n.gameHintDismiss,
                     visualDensity: VisualDensity.compact,
                     onPressed: onDismiss,
                     icon: const Icon(Icons.close, size: 20),
@@ -728,7 +744,7 @@ class _HintCoachPanel extends StatelessWidget {
               Expanded(
                 child: SingleChildScrollView(
                   child: Text(
-                    hint.description,
+                    hintDescription(l10n, hint),
                     style: GoogleFonts.outfit(
                       fontSize: 13,
                       height: 1.35,
@@ -742,7 +758,7 @@ class _HintCoachPanel extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Left after: ${hintsRemaining - 1}/$hintLimit',
+                      l10n.gameHintLeftAfter(hintsRemaining - 1, hintLimit),
                       style: GoogleFonts.outfit(
                         fontSize: 11,
                         color: colors.onSurfaceVariant,
@@ -751,7 +767,7 @@ class _HintCoachPanel extends StatelessWidget {
                   ),
                   FilledButton(
                     onPressed: onGotIt,
-                    child: const Text('Got it'),
+                    child: Text(l10n.gameGotIt),
                   ),
                 ],
               ),
@@ -769,6 +785,7 @@ class _PauseOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return ColoredBox(
       color: colors.surface.withOpacity(0.94),
@@ -783,7 +800,7 @@ class _PauseOverlay extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Paused',
+              l10n.gamePaused,
               style: GoogleFonts.outfit(
                 fontSize: 22,
                 fontWeight: FontWeight.w500,
@@ -792,7 +809,7 @@ class _PauseOverlay extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Tap play to continue',
+              l10n.gameTapPlay,
               style: TextStyle(
                 fontSize: 13,
                 color: colors.onSurfaceVariant,
@@ -822,17 +839,18 @@ class _GameStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Expanded(
-          child: _StatusItem(label: 'Diff', value: difficulty),
+          child: _StatusItem(label: l10n.gameDiff, value: difficulty),
         ),
         Expanded(
-          child: _StatusItem(label: 'Time', value: time),
+          child: _StatusItem(label: l10n.gameTime, value: time),
         ),
         Expanded(
           child: _StatusItem(
-            label: 'Score',
+            label: l10n.gameScore,
             value: '$score',
             animateKey: score,
             pulseKind: _StatusPulse.positive,
@@ -840,7 +858,7 @@ class _GameStatusBar extends StatelessWidget {
         ),
         Expanded(
           child: _StatusItem(
-            label: 'Errors',
+            label: l10n.gameErrors,
             value: errorsLabel,
             animateKey: errors,
             pulseKind: _StatusPulse.negative,
@@ -986,17 +1004,18 @@ class _GameActions extends StatelessWidget {
     required this.onReset,
     required this.onHint,
     this.hintEnabled = true,
-    this.hintLabel = 'Hint',
+    required this.hintLabel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Expanded(
           child: _ActionChip(
             icon: Icons.home_outlined,
-            label: 'Menu',
+            label: l10n.gameMenu,
             onTap: onMenu,
           ),
         ),
@@ -1004,7 +1023,7 @@ class _GameActions extends StatelessWidget {
         Expanded(
           child: _ActionChip(
             icon: Icons.refresh,
-            label: 'Reset',
+            label: l10n.gameReset,
             onTap: onReset,
           ),
         ),

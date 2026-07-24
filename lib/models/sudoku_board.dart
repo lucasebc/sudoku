@@ -144,9 +144,6 @@ class SudokuBoard {
           value: solution[r][c],
           technique: SolvingTechnique.nakedSingle,
           unit: HintUnit.cell,
-          description:
-              'Looking at row ${r + 1}, column ${c + 1}: the only digit '
-              'that fits here is ${solution[r][c]}.',
         );
       }
     }

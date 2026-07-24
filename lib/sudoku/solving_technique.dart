@@ -17,23 +17,6 @@ enum SolvingTechnique {
 
   const SolvingTechnique(this.weight);
   final int weight;
-
-  String get label => switch (this) {
-        SolvingTechnique.nakedSingle => 'Naked Single',
-        SolvingTechnique.hiddenSingle => 'Hidden Single',
-        SolvingTechnique.nakedPair => 'Naked Pair',
-        SolvingTechnique.hiddenPair => 'Hidden Pair',
-        SolvingTechnique.pointingPair => 'Pointing Pair',
-        SolvingTechnique.claimingPair => 'Claiming Pair',
-        SolvingTechnique.nakedTriple => 'Naked Triple',
-        SolvingTechnique.hiddenTriple => 'Hidden Triple',
-        SolvingTechnique.xWing => 'X-Wing',
-        SolvingTechnique.swordfish => 'Swordfish',
-        SolvingTechnique.xyWing => 'XY-Wing',
-        SolvingTechnique.xyChain => 'XY-Chain',
-        SolvingTechnique.coloring => 'Coloring',
-        SolvingTechnique.aic => 'AIC',
-      };
 }
 
 /// One recorded application of a technique while analyzing/solving.

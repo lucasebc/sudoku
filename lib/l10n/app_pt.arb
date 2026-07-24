@@ -1,0 +1,261 @@
+{
+  "@@locale": "pt",
+  "appTitle": "Sudoku",
+  "menuTagline": "Desafie a lógica. Complete a grade.",
+  "menuPlay": "Jogar",
+  "menuHowToPlay": "Como jogar",
+  "menuThemeLight": "Tema claro",
+  "menuThemeDark": "Tema escuro",
+  "menuLanguage": "Idioma",
+  "menuLangEn": "EN",
+  "menuLangPt": "PT",
+  "menuChooseDifficulty": "Escolha a dificuldade",
+  "menuPuzzleGeneratingHint": "O puzzle será gerado em seguida.",
+  "menuGeneratingPuzzle": "Gerando puzzle…",
+  "menuGenerateFailed": "Não foi possível gerar o puzzle. Tente de novo.",
+  "difficultyEasy": "Fácil",
+  "difficultyMedium": "Médio",
+  "difficultyHard": "Difícil",
+  "difficultyExpert": "Especialista",
+  "difficultyExtreme": "Extremo",
+  "howToTitle": "Como jogar",
+  "howToWhatIsTitle": "O que é Sudoku?",
+  "howToWhatIsBody": "Sudoku é um quebra-cabeça lógico em uma grade 9×9 dividida em 9 quadrantes 3×3.",
+  "howToObjective": "Objetivo:",
+  "howToBulletFill": "Preencher todas as células com números de 1 a 9.",
+  "howToBulletRow": "Cada linha deve conter todos os números de 1 a 9 sem repetição.",
+  "howToBulletCol": "Cada coluna deve conter todos os números de 1 a 9 sem repetição.",
+  "howToBulletBox": "Cada quadrante 3×3 deve conter todos os números de 1 a 9 sem repetição.",
+  "howToHowTitle": "Como jogar",
+  "howToStep1": "Escolha uma célula vazia.",
+  "howToStep2": "Analise a linha, coluna e quadrante.",
+  "howToStep3": "Insira apenas um número que não viole as regras.",
+  "howToStep4": "Utilize rascunhos quando houver mais de uma possibilidade.",
+  "howToStep5": "Continue até completar toda a grade.",
+  "howToNotesTitle": "Rascunhos",
+  "howToNotesBody": "Os rascunhos representam todos os candidatos possíveis para uma célula e ajudam a aplicar técnicas de resolução.",
+  "gameGenerating": "Gerando puzzle…",
+  "gameGenerateFailed": "Não foi possível gerar o puzzle. Tente de novo.",
+  "gameTooManyMistakesTitle": "Muitos erros",
+  "gameTooManyMistakesMessage": "Você atingiu {mistakes} erros em {difficulty}. Deseja continuar jogando?",
+  "@gameTooManyMistakesMessage": {
+    "placeholders": {
+      "mistakes": { "type": "int" },
+      "difficulty": { "type": "String" }
+    }
+  },
+  "gameContinue": "Continuar",
+  "gameResetTitle": "Reiniciar puzzle?",
+  "gameResetMessage": "Isso apagará todas as suas respostas e rascunhos neste puzzle.",
+  "gameReset": "Reiniciar",
+  "gameNoHintsLeft": "Sem dicas restantes ({used}/{limit}).",
+  "@gameNoHintsLeft": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "limit": { "type": "int" }
+    }
+  },
+  "gameNoHintAvailable": "Nenhuma dica disponível no momento.",
+  "gameLeaveTitle": "Voltar ao menu?",
+  "gameLeaveMessage": "Seu progresso atual neste puzzle será perdido.",
+  "gameLeave": "Sair",
+  "gameCancel": "Cancelar",
+  "gameHint": "Dica",
+  "gameHintWithCount": "Dica ({remaining})",
+  "@gameHintWithCount": {
+    "placeholders": {
+      "remaining": { "type": "int" }
+    }
+  },
+  "gameHintDismiss": "Fechar",
+  "gameHintLeftAfter": "Restam depois: {remaining}/{limit}",
+  "@gameHintLeftAfter": {
+    "placeholders": {
+      "remaining": { "type": "int" },
+      "limit": { "type": "int" }
+    }
+  },
+  "gameGotIt": "Entendi",
+  "gamePaused": "Pausado",
+  "gameTapPlay": "Toque em play para continuar",
+  "gameDiff": "Dif.",
+  "gameTime": "Tempo",
+  "gameScore": "Pontos",
+  "gameErrors": "Erros",
+  "gameMenu": "Menu",
+  "gameHintTechniqueValue": "{technique} · {value}",
+  "@gameHintTechniqueValue": {
+    "placeholders": {
+      "technique": { "type": "String" },
+      "value": { "type": "int" }
+    }
+  },
+  "summaryComplete": "Puzzle completo",
+  "summaryTime": "Tempo",
+  "summaryErrors": "Erros",
+  "summaryMaxCombo": "Combo máx.",
+  "summaryEfficiency": "Eficiência",
+  "summaryBonuses": "Bônus",
+  "summaryCompletion": "Conclusão",
+  "summaryNoNotes": "Sem rascunhos",
+  "summarySharePreparing": "Preparando…",
+  "summaryShare": "Compartilhar",
+  "summaryNextGame": "Próximo jogo",
+  "summaryBackToMenu": "Voltar ao menu",
+  "summaryShareFailedSheet": "Não foi possível abrir o compartilhamento",
+  "summaryShareFailedImage": "Não foi possível compartilhar a imagem",
+  "summaryPoints": "pontos",
+  "summaryCombo": "Combo",
+  "summaryScanDownload": "Escaneie para baixar",
+  "summaryScore": "Pontuação",
+  "techniqueNakedSingle": "Naked Single",
+  "techniqueHiddenSingle": "Hidden Single",
+  "techniqueNakedPair": "Naked Pair",
+  "techniqueHiddenPair": "Hidden Pair",
+  "techniquePointingPair": "Pointing Pair",
+  "techniqueClaimingPair": "Claiming Pair",
+  "techniqueNakedTriple": "Naked Triple",
+  "techniqueHiddenTriple": "Hidden Triple",
+  "techniqueXWing": "X-Wing",
+  "techniqueSwordfish": "Swordfish",
+  "techniqueXyWing": "XY-Wing",
+  "techniqueXyChain": "XY-Chain",
+  "techniqueColoring": "Coloring",
+  "techniqueAic": "AIC",
+  "hintNakedSingle": "Olhando a linha {row}, coluna {col}: todo outro dígito já está descartado pela linha, coluna ou quadrante. A única possibilidade que resta é {value}.",
+  "@hintNakedSingle": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleRow": "Na linha {row}, o dígito {value} cabe em apenas uma célula vazia (linha {row}, coluna {col}). Portanto essa célula deve ser {value}.",
+  "@hintHiddenSingleRow": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleCol": "Na coluna {col}, o dígito {value} cabe em apenas uma célula vazia (linha {row}, coluna {col}). Portanto essa célula deve ser {value}.",
+  "@hintHiddenSingleCol": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleBox": "Neste quadrante 3×3, o dígito {value} cabe em apenas uma célula vazia (linha {row}, coluna {col}). Portanto essa célula deve ser {value}.",
+  "@hintHiddenSingleBox": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleCell": "O dígito {value} tem apenas um lugar possível aqui (linha {row}, coluna {col}).",
+  "@hintHiddenSingleCell": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintNakedPair": "Um par nu em outro lugar força {value} na linha {row}, coluna {col}.",
+  "@hintNakedPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenPair": "Um par oculto reduz as opções, então a linha {row}, coluna {col} deve ser {value}.",
+  "@hintHiddenPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintPointingPair": "Um par apontando no quadrante elimina outras opções, deixando {value} na linha {row}, coluna {col}.",
+  "@hintPointingPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintClaimingPair": "Um par reivindicando na linha elimina outras opções, deixando {value} na linha {row}, coluna {col}.",
+  "@hintClaimingPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintNakedTriple": "Um trio nu limpa candidatos, então a linha {row}, coluna {col} deve ser {value}.",
+  "@hintNakedTriple": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenTriple": "Um trio oculto limpa candidatos, então a linha {row}, coluna {col} deve ser {value}.",
+  "@hintHiddenTriple": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXWing": "Um padrão X-Wing neste dígito deixa {value} apenas na linha {row}, coluna {col}.",
+  "@hintXWing": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintSwordfish": "Um padrão Swordfish neste dígito deixa {value} apenas na linha {row}, coluna {col}.",
+  "@hintSwordfish": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXyWing": "Uma eliminação XY-Wing deixa {value} como única opção na linha {row}, coluna {col}.",
+  "@hintXyWing": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXyChain": "Uma eliminação XY-Chain deixa {value} como única opção na linha {row}, coluna {col}.",
+  "@hintXyChain": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintColoring": "A lógica de coloração elimina os outros candidatos, então a linha {row}, coluna {col} é {value}.",
+  "@hintColoring": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintAic": "Uma cadeia de inferência alternada deixa {value} na linha {row}, coluna {col}.",
+  "@hintAic": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  }
+}

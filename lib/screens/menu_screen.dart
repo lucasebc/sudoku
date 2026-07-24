@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_labels.dart';
 import '../models/difficulty.dart';
 import '../models/sudoku_board.dart';
 import 'game_screen.dart';
@@ -9,11 +12,15 @@ import 'how_to_play_screen.dart';
 class MenuScreen extends StatefulWidget {
   final ThemeMode themeMode;
   final VoidCallback onToggleTheme;
+  final Locale locale;
+  final ValueChanged<Locale> onLocaleChanged;
 
   const MenuScreen({
     super.key,
     required this.themeMode,
     required this.onToggleTheme,
+    required this.locale,
+    required this.onLocaleChanged,
   });
 
   @override
@@ -37,22 +44,23 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _startGame(Difficulty difficulty) async {
     if (_generating) return;
     setState(() => _generating = true);
+    final l10n = AppLocalizations.of(context);
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const PopScope(
+      builder: (_) => PopScope(
         canPop: false,
         child: Center(
           child: Card(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Gerando puzzle…'),
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(l10n.menuGeneratingPuzzle),
                 ],
               ),
             ),
@@ -78,9 +86,7 @@ class _MenuScreenState extends State<MenuScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(); // loading
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível gerar o puzzle. Tente de novo.'),
-        ),
+        SnackBar(content: Text(l10n.menuGenerateFailed)),
       );
     } finally {
       if (mounted) setState(() => _generating = false);
@@ -99,7 +105,9 @@ class _MenuScreenState extends State<MenuScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final isDark = widget.themeMode == ThemeMode.dark;
+    final isPt = widget.locale.languageCode == 'pt';
 
     return Scaffold(
       body: SafeArea(
@@ -108,17 +116,43 @@ class _MenuScreenState extends State<MenuScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton.filledTonal(
-                  tooltip: isDark ? 'Tema claro' : 'Tema escuro',
-                  onPressed: _generating ? null : widget.onToggleTheme,
-                  icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                        value: 'en',
+                        label: Text(l10n.menuLangEn),
+                      ),
+                      ButtonSegment(
+                        value: 'pt',
+                        label: Text(l10n.menuLangPt),
+                      ),
+                    ],
+                    selected: {isPt ? 'pt' : 'en'},
+                    onSelectionChanged: _generating
+                        ? null
+                        : (selection) {
+                            final code = selection.first;
+                            widget.onLocaleChanged(Locale(code));
+                          },
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: isDark ? l10n.menuThemeLight : l10n.menuThemeDark,
+                    onPressed: _generating ? null : widget.onToggleTheme,
+                    icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                  ),
+                ],
               ),
               const Spacer(),
               Text(
-                'Sudoku',
+                l10n.appTitle,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 48,
@@ -129,7 +163,7 @@ class _MenuScreenState extends State<MenuScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Desafie a lógica. Complete a grade.',
+                l10n.menuTagline,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 16,
@@ -144,7 +178,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 18),
                 ),
                 child: Text(
-                  'Jogar',
+                  l10n.menuPlay,
                   style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -158,7 +192,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 18),
                 ),
                 child: Text(
-                  'Como jogar',
+                  l10n.menuHowToPlay,
                   style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -180,6 +214,7 @@ class _DifficultyPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return SafeArea(
       child: Padding(
@@ -189,7 +224,7 @@ class _DifficultyPickerSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Escolha a dificuldade',
+              l10n.menuChooseDifficulty,
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
                 fontSize: 20,
@@ -199,7 +234,7 @@ class _DifficultyPickerSheet extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'O puzzle será gerado em seguida.',
+              l10n.menuPuzzleGeneratingHint,
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
                 fontSize: 14,
@@ -216,7 +251,7 @@ class _DifficultyPickerSheet extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(
-                    difficulty.label,
+                    difficultyLabel(l10n, difficulty),
                     style: GoogleFonts.outfit(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,

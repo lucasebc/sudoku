@@ -1,7 +1,6 @@
 /// Puzzle difficulty levels scored per Sistema_de_Dificuldade_Sudoku.md.
 enum Difficulty {
   easy(
-    label: 'Easy',
     allowedMistakes: 4,
     hintLimit: 4,
     minScore: 0,
@@ -10,7 +9,6 @@ enum Difficulty {
     maxClues: 40,
   ),
   medium(
-    label: 'Medium',
     allowedMistakes: 2,
     hintLimit: 2,
     minScore: 81,
@@ -19,7 +17,6 @@ enum Difficulty {
     maxClues: 35,
   ),
   hard(
-    label: 'Hard',
     allowedMistakes: 2,
     hintLimit: 1,
     minScore: 181,
@@ -28,7 +25,6 @@ enum Difficulty {
     maxClues: 31,
   ),
   expert(
-    label: 'Expert',
     allowedMistakes: 0,
     hintLimit: 1,
     minScore: 351,
@@ -37,7 +33,6 @@ enum Difficulty {
     maxClues: 23,
   ),
   extreme(
-    label: 'Extreme',
     allowedMistakes: 0,
     hintLimit: 0,
     minScore: 601,
@@ -47,7 +42,6 @@ enum Difficulty {
   );
 
   const Difficulty({
-    required this.label,
     required this.allowedMistakes,
     required this.hintLimit,
     required this.minScore,
@@ -56,7 +50,6 @@ enum Difficulty {
     required this.maxClues,
   });
 
-  final String label;
   final int allowedMistakes;
   /// Max hints per puzzle (0 = disabled).
   final int hintLimit;

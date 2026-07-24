@@ -1,0 +1,261 @@
+{
+  "@@locale": "en",
+  "appTitle": "Sudoku",
+  "menuTagline": "Challenge your logic. Complete the grid.",
+  "menuPlay": "Play",
+  "menuHowToPlay": "How to play",
+  "menuThemeLight": "Light theme",
+  "menuThemeDark": "Dark theme",
+  "menuLanguage": "Language",
+  "menuLangEn": "EN",
+  "menuLangPt": "PT",
+  "menuChooseDifficulty": "Choose difficulty",
+  "menuPuzzleGeneratingHint": "The puzzle will be generated next.",
+  "menuGeneratingPuzzle": "Generating puzzle…",
+  "menuGenerateFailed": "Could not generate puzzle. Try again.",
+  "difficultyEasy": "Easy",
+  "difficultyMedium": "Medium",
+  "difficultyHard": "Hard",
+  "difficultyExpert": "Expert",
+  "difficultyExtreme": "Extreme",
+  "howToTitle": "How to play",
+  "howToWhatIsTitle": "What is Sudoku?",
+  "howToWhatIsBody": "Sudoku is a logic puzzle on a 9×9 grid divided into nine 3×3 boxes.",
+  "howToObjective": "Goal:",
+  "howToBulletFill": "Fill every cell with the numbers 1 through 9.",
+  "howToBulletRow": "Each row must contain every number from 1 to 9 with no repeats.",
+  "howToBulletCol": "Each column must contain every number from 1 to 9 with no repeats.",
+  "howToBulletBox": "Each 3×3 box must contain every number from 1 to 9 with no repeats.",
+  "howToHowTitle": "How to play",
+  "howToStep1": "Pick an empty cell.",
+  "howToStep2": "Look at its row, column, and box.",
+  "howToStep3": "Enter only a number that does not break the rules.",
+  "howToStep4": "Use notes when more than one possibility remains.",
+  "howToStep5": "Keep going until the whole grid is complete.",
+  "howToNotesTitle": "Notes",
+  "howToNotesBody": "Notes show every candidate digit for a cell and help you apply solving techniques.",
+  "gameGenerating": "Generating puzzle…",
+  "gameGenerateFailed": "Could not generate puzzle. Try again.",
+  "gameTooManyMistakesTitle": "Too many mistakes",
+  "gameTooManyMistakesMessage": "You reached {mistakes} mistakes on {difficulty}. Do you want to continue playing?",
+  "@gameTooManyMistakesMessage": {
+    "placeholders": {
+      "mistakes": { "type": "int" },
+      "difficulty": { "type": "String" }
+    }
+  },
+  "gameContinue": "Continue",
+  "gameResetTitle": "Reset puzzle?",
+  "gameResetMessage": "This will clear all your answers and notes on this puzzle.",
+  "gameReset": "Reset",
+  "gameNoHintsLeft": "No hints left ({used}/{limit}).",
+  "@gameNoHintsLeft": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "limit": { "type": "int" }
+    }
+  },
+  "gameNoHintAvailable": "No hint available right now.",
+  "gameLeaveTitle": "Back to menu?",
+  "gameLeaveMessage": "Your current progress on this puzzle will be lost.",
+  "gameLeave": "Leave",
+  "gameCancel": "Cancel",
+  "gameHint": "Hint",
+  "gameHintWithCount": "Hint ({remaining})",
+  "@gameHintWithCount": {
+    "placeholders": {
+      "remaining": { "type": "int" }
+    }
+  },
+  "gameHintDismiss": "Dismiss",
+  "gameHintLeftAfter": "Left after: {remaining}/{limit}",
+  "@gameHintLeftAfter": {
+    "placeholders": {
+      "remaining": { "type": "int" },
+      "limit": { "type": "int" }
+    }
+  },
+  "gameGotIt": "Got it",
+  "gamePaused": "Paused",
+  "gameTapPlay": "Tap play to continue",
+  "gameDiff": "Diff",
+  "gameTime": "Time",
+  "gameScore": "Score",
+  "gameErrors": "Errors",
+  "gameMenu": "Menu",
+  "gameHintTechniqueValue": "{technique} · {value}",
+  "@gameHintTechniqueValue": {
+    "placeholders": {
+      "technique": { "type": "String" },
+      "value": { "type": "int" }
+    }
+  },
+  "summaryComplete": "Puzzle complete",
+  "summaryTime": "Time",
+  "summaryErrors": "Errors",
+  "summaryMaxCombo": "Max combo",
+  "summaryEfficiency": "Efficiency",
+  "summaryBonuses": "Bonuses",
+  "summaryCompletion": "Completion",
+  "summaryNoNotes": "No notes",
+  "summarySharePreparing": "Preparing…",
+  "summaryShare": "Share",
+  "summaryNextGame": "Next Game",
+  "summaryBackToMenu": "Back to menu",
+  "summaryShareFailedSheet": "Could not open share sheet",
+  "summaryShareFailedImage": "Could not share result image",
+  "summaryPoints": "points",
+  "summaryCombo": "Combo",
+  "summaryScanDownload": "Scan to download",
+  "summaryScore": "Score",
+  "techniqueNakedSingle": "Naked Single",
+  "techniqueHiddenSingle": "Hidden Single",
+  "techniqueNakedPair": "Naked Pair",
+  "techniqueHiddenPair": "Hidden Pair",
+  "techniquePointingPair": "Pointing Pair",
+  "techniqueClaimingPair": "Claiming Pair",
+  "techniqueNakedTriple": "Naked Triple",
+  "techniqueHiddenTriple": "Hidden Triple",
+  "techniqueXWing": "X-Wing",
+  "techniqueSwordfish": "Swordfish",
+  "techniqueXyWing": "XY-Wing",
+  "techniqueXyChain": "XY-Chain",
+  "techniqueColoring": "Coloring",
+  "techniqueAic": "AIC",
+  "hintNakedSingle": "Looking at row {row}, column {col}: every other digit is already ruled out by the row, column or box. The only possibility left is {value}.",
+  "@hintNakedSingle": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleRow": "In row {row}, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.",
+  "@hintHiddenSingleRow": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleCol": "In column {col}, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.",
+  "@hintHiddenSingleCol": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleBox": "In this 3×3 box, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.",
+  "@hintHiddenSingleBox": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenSingleCell": "The digit {value} has only one possible place here (row {row}, column {col}).",
+  "@hintHiddenSingleCell": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintNakedPair": "A naked pair elsewhere forces {value} into row {row}, column {col}.",
+  "@hintNakedPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenPair": "A hidden pair reduces the options so row {row}, column {col} must be {value}.",
+  "@hintHiddenPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintPointingPair": "A pointing pair in a box eliminates other options, leaving {value} at row {row}, column {col}.",
+  "@hintPointingPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintClaimingPair": "A claiming pair in a line eliminates other options, leaving {value} at row {row}, column {col}.",
+  "@hintClaimingPair": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintNakedTriple": "A naked triple clears candidates so row {row}, column {col} must be {value}.",
+  "@hintNakedTriple": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintHiddenTriple": "A hidden triple clears candidates so row {row}, column {col} must be {value}.",
+  "@hintHiddenTriple": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXWing": "An X-Wing pattern on this digit leaves {value} only at row {row}, column {col}.",
+  "@hintXWing": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintSwordfish": "A Swordfish pattern on this digit leaves {value} only at row {row}, column {col}.",
+  "@hintSwordfish": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXyWing": "An XY-Wing elimination leaves {value} as the only option at row {row}, column {col}.",
+  "@hintXyWing": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintXyChain": "An XY-Chain elimination leaves {value} as the only option at row {row}, column {col}.",
+  "@hintXyChain": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintColoring": "Coloring logic eliminates the other candidates, so row {row}, column {col} is {value}.",
+  "@hintColoring": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  },
+  "hintAic": "An alternating inference chain leaves {value} at row {row}, column {col}.",
+  "@hintAic": {
+    "placeholders": {
+      "row": { "type": "int" },
+      "col": { "type": "int" },
+      "value": { "type": "int" }
+    }
+  }
+}

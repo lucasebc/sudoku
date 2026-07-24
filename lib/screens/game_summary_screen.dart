@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config/app_links.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_labels.dart';
 import '../models/game_score.dart';
 import '../utils/app_share.dart';
 
@@ -53,14 +55,18 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
       final opened = await AppShare.shareImagePng(byteData.buffer.asUint8List());
       if (!opened && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open share sheet')),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).summaryShareFailedSheet),
+          ),
         );
       }
     } catch (error, stack) {
       debugPrint('Share image failed: $error\n$stack');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not share result image')),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).summaryShareFailedImage),
+          ),
         );
       }
     } finally {
@@ -71,6 +77,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -87,7 +94,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Puzzle complete',
+                l10n.summaryComplete,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 28,
@@ -97,7 +104,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                result.difficulty.label,
+                difficultyLabel(l10n, result.difficulty),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
                   fontSize: 15,
@@ -127,10 +134,22 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                         const SizedBox(height: 20),
                         _StatGrid(
                           items: [
-                            _StatData('Time', _formatElapsed(result.elapsed)),
-                            _StatData('Errors', '${result.mistakes}'),
-                            _StatData('Max combo', '${result.maxCombo}'),
-                            _StatData('Efficiency', result.efficiencyLabel),
+                            _StatData(
+                              l10n.summaryTime,
+                              _formatElapsed(result.elapsed),
+                            ),
+                            _StatData(
+                              l10n.summaryErrors,
+                              '${result.mistakes}',
+                            ),
+                            _StatData(
+                              l10n.summaryMaxCombo,
+                              '${result.maxCombo}',
+                            ),
+                            _StatData(
+                              l10n.summaryEfficiency,
+                              result.efficiencyLabel,
+                            ),
                           ],
                         ),
                         if (result.completionBonus > 0 ||
@@ -139,7 +158,7 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                             result.timeBonus > 0) ...[
                           const SizedBox(height: 20),
                           Text(
-                            'Bonuses',
+                            l10n.summaryBonuses,
                             style: GoogleFonts.outfit(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -149,22 +168,22 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                           const SizedBox(height: 8),
                           if (result.completionBonus > 0)
                             _BonusRow(
-                              label: 'Completion',
+                              label: l10n.summaryCompletion,
                               value: result.completionBonus,
                             ),
                           if (result.noNotesBonus > 0)
                             _BonusRow(
-                              label: 'No notes',
+                              label: l10n.summaryNoNotes,
                               value: result.noNotesBonus,
                             ),
                           if (result.efficiencyBonus > 0)
                             _BonusRow(
-                              label: 'Efficiency',
+                              label: l10n.summaryEfficiency,
                               value: result.efficiencyBonus,
                             ),
                           if (result.timeBonus > 0)
                             _BonusRow(
-                              label: 'Time',
+                              label: l10n.summaryTime,
                               value: result.timeBonus,
                             ),
                         ],
@@ -182,17 +201,19 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.share_outlined),
-                label: Text(_sharing ? 'Preparing…' : 'Share'),
+                label: Text(
+                  _sharing ? l10n.summarySharePreparing : l10n.summaryShare,
+                ),
               ),
               const SizedBox(height: 10),
               FilledButton.tonal(
                 onPressed: widget.onNextGame,
-                child: const Text('Next Game'),
+                child: Text(l10n.summaryNextGame),
               ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: widget.onBackToMenu,
-                child: const Text('Back to menu'),
+                child: Text(l10n.summaryBackToMenu),
               ),
             ],
           ),
@@ -215,6 +236,7 @@ class _ShareResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const width = 360.0;
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
 
     return Material(
       color: colors.surface,
@@ -229,7 +251,7 @@ class _ShareResultCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Sudoku',
+              l10n.appTitle,
               style: GoogleFonts.outfit(
                 fontSize: 32,
                 fontWeight: FontWeight.w700,
@@ -238,7 +260,7 @@ class _ShareResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              result.difficulty.label,
+              difficultyLabel(l10n, result.difficulty),
               style: GoogleFonts.outfit(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -256,7 +278,7 @@ class _ShareResultCard extends StatelessWidget {
               ),
             ),
             Text(
-              'points',
+              l10n.summaryPoints,
               style: GoogleFonts.outfit(
                 fontSize: 13,
                 color: colors.onSurfaceVariant,
@@ -266,17 +288,20 @@ class _ShareResultCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _ShareStat(label: 'Time', value: elapsedLabel),
+                  child: _ShareStat(
+                    label: l10n.summaryTime,
+                    value: elapsedLabel,
+                  ),
                 ),
                 Expanded(
                   child: _ShareStat(
-                    label: 'Errors',
+                    label: l10n.summaryErrors,
                     value: '${result.mistakes}',
                   ),
                 ),
                 Expanded(
                   child: _ShareStat(
-                    label: 'Combo',
+                    label: l10n.summaryCombo,
                     value: '${result.maxCombo}',
                   ),
                 ),
@@ -298,7 +323,7 @@ class _ShareResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Scan to download',
+              l10n.summaryScanDownload,
               style: GoogleFonts.outfit(
                 fontSize: 12,
                 color: colors.onSurfaceVariant,
@@ -360,7 +385,7 @@ class _ScoreHero extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Score',
+            AppLocalizations.of(context).summaryScore,
             style: GoogleFonts.outfit(
               fontSize: 13,
               fontWeight: FontWeight.w500,
