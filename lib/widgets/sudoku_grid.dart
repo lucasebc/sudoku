@@ -7,6 +7,7 @@ class SudokuGrid extends StatefulWidget {
   final SudokuBoard board;
   final Set<(int, int)> selectedCells;
   final (int, int)? highlightAnchor;
+  final (int, int)? hintAnchor;
   final int? highlightedDigit;
   final bool draftMode;
   final (int, int)? feedbackCell;
@@ -21,6 +22,7 @@ class SudokuGrid extends StatefulWidget {
     required this.board,
     required this.selectedCells,
     required this.highlightAnchor,
+    this.hintAnchor,
     this.highlightedDigit,
     required this.draftMode,
     this.feedbackCell,
@@ -70,6 +72,20 @@ class _SudokuGridState extends State<SudokuGrid> {
     if (row == selectedRow || col == selectedCol) return true;
     final boxRow = (selectedRow ~/ 3) * 3;
     final boxCol = (selectedCol ~/ 3) * 3;
+    return row >= boxRow &&
+        row < boxRow + 3 &&
+        col >= boxCol &&
+        col < boxCol + 3;
+  }
+
+  bool _isHintHighlighted(int row, int col) {
+    final anchor = widget.hintAnchor;
+    if (anchor == null) return false;
+    final (hintRow, hintCol) = anchor;
+    // Always emphasize the related houses of the hinted cell.
+    if (row == hintRow || col == hintCol) return true;
+    final boxRow = (hintRow ~/ 3) * 3;
+    final boxCol = (hintCol ~/ 3) * 3;
     return row >= boxRow &&
         row < boxRow + 3 &&
         col >= boxCol &&
@@ -186,6 +202,7 @@ class _SudokuGridState extends State<SudokuGrid> {
                               selectionBorder: _selectionBorder(row, col),
                               selectionCorners: _selectionCorners(row, col),
                               isHighlighted: _isHighlighted(row, col),
+                              isHintHighlighted: _isHintHighlighted(row, col),
                               matchesDigit: widget.highlightedDigit != null &&
                                   widget.board.cells[row][col].value ==
                                       widget.highlightedDigit,
@@ -252,6 +269,7 @@ class _SudokuCell extends StatefulWidget {
   final _SelectionBorder selectionBorder;
   final _SelectionCorners selectionCorners;
   final bool isHighlighted;
+  final bool isHintHighlighted;
   final bool matchesDigit;
   final int? highlightedDigit;
   final bool showThickRight;
@@ -268,6 +286,7 @@ class _SudokuCell extends StatefulWidget {
     required this.selectionBorder,
     required this.selectionCorners,
     required this.isHighlighted,
+    required this.isHintHighlighted,
     required this.matchesDigit,
     required this.highlightedDigit,
     required this.showThickRight,
@@ -334,6 +353,8 @@ class _SudokuCellState extends State<_SudokuCell>
     Color bgColor;
     if (widget.isSelected) {
       bgColor = colors.primary.withOpacity(0.35);
+    } else if (widget.isHintHighlighted) {
+      bgColor = const Color(0xFFFFB300).withOpacity(0.28);
     } else if (widget.matchesDigit) {
       bgColor = colors.primary.withOpacity(0.18);
     } else if (widget.isHighlighted) {
@@ -596,11 +617,9 @@ class _NotesGrid extends StatelessWidget {
                                     style: GoogleFonts.outfit(
                                       fontSize: fontSize *
                                           (isMatch ? 1.08 : 1),
-                                      fontWeight: isMatch
+                                      fontWeight: isUniqueNote(number)
                                           ? FontWeight.w700
-                                          : isUniqueNote(number)
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
+                                          : FontWeight.w500,
                                       color: isMatch
                                           ? highlightColor
                                           : color,

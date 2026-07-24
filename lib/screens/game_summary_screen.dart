@@ -1,11 +1,16 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../config/app_links.dart';
 import '../models/game_score.dart';
 import '../utils/app_share.dart';
 
-/// Post-game summary with stats and share.
-class GameSummaryScreen extends StatelessWidget {
+/// Post-game summary with stats and share image.
+class GameSummaryScreen extends StatefulWidget {
   final GameResult result;
   final VoidCallback onNextGame;
   final VoidCallback onBackToMenu;
@@ -17,6 +22,16 @@ class GameSummaryScreen extends StatelessWidget {
     required this.onBackToMenu,
   });
 
+  @override
+  State<GameSummaryScreen> createState() => _GameSummaryScreenState();
+}
+
+class _GameSummaryScreenState extends State<GameSummaryScreen> {
+  final GlobalKey _shareCardKey = GlobalKey();
+  bool _sharing = false;
+
+  GameResult get result => widget.result;
+
   String _formatElapsed(Duration duration) {
     final hours = duration.inHours;
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -26,18 +41,30 @@ class GameSummaryScreen extends StatelessWidget {
   }
 
   Future<void> _share(BuildContext context) async {
-    final text = StringBuffer()
-      ..writeln('Sudoku — ${result.difficulty.label}')
-      ..writeln('Score: ${result.score}')
-      ..writeln('Time: ${_formatElapsed(result.elapsed)}')
-      ..writeln('Errors: ${result.mistakes}')
-      ..writeln('Max combo: ${result.maxCombo}')
-      ..writeln('Efficiency: ${result.efficiencyLabel}');
-    final opened = await AppShare.shareText(text.toString());
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Result copied to clipboard')),
-      );
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final boundary = _shareCardKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final opened = await AppShare.shareImagePng(byteData.buffer.asUint8List());
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open share sheet')),
+        );
+      }
+    } catch (error, stack) {
+      debugPrint('Share image failed: $error\n$stack');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not share result image')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -80,75 +107,238 @@ class GameSummaryScreen extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               Expanded(
-                child: ListView(
+                child: Stack(
                   children: [
-                    _ScoreHero(score: result.score),
-                    const SizedBox(height: 20),
-                    _StatGrid(
-                      items: [
-                        _StatData('Time', _formatElapsed(result.elapsed)),
-                        _StatData('Errors', '${result.mistakes}'),
-                        _StatData('Max combo', '${result.maxCombo}'),
-                        _StatData('Efficiency', result.efficiencyLabel),
-                      ],
-                    ),
-                    if (result.completionBonus > 0 ||
-                        result.noNotesBonus > 0 ||
-                        result.efficiencyBonus > 0 ||
-                        result.timeBonus > 0) ...[
-                      const SizedBox(height: 20),
-                      Text(
-                        'Bonuses',
-                        style: GoogleFonts.outfit(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurfaceVariant,
+                    // Painted off-screen so RepaintBoundary can capture a PNG.
+                    Positioned(
+                      left: -10000,
+                      top: 0,
+                      child: RepaintBoundary(
+                        key: _shareCardKey,
+                        child: _ShareResultCard(
+                          result: result,
+                          elapsedLabel: _formatElapsed(result.elapsed),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      if (result.completionBonus > 0)
-                        _BonusRow(
-                          label: 'Completion',
-                          value: result.completionBonus,
+                    ),
+                    ListView(
+                      children: [
+                        _ScoreHero(score: result.score),
+                        const SizedBox(height: 20),
+                        _StatGrid(
+                          items: [
+                            _StatData('Time', _formatElapsed(result.elapsed)),
+                            _StatData('Errors', '${result.mistakes}'),
+                            _StatData('Max combo', '${result.maxCombo}'),
+                            _StatData('Efficiency', result.efficiencyLabel),
+                          ],
                         ),
-                      if (result.noNotesBonus > 0)
-                        _BonusRow(
-                          label: 'No notes',
-                          value: result.noNotesBonus,
-                        ),
-                      if (result.efficiencyBonus > 0)
-                        _BonusRow(
-                          label: 'Efficiency',
-                          value: result.efficiencyBonus,
-                        ),
-                      if (result.timeBonus > 0)
-                        _BonusRow(
-                          label: 'Time',
-                          value: result.timeBonus,
-                        ),
-                    ],
+                        if (result.completionBonus > 0 ||
+                            result.noNotesBonus > 0 ||
+                            result.efficiencyBonus > 0 ||
+                            result.timeBonus > 0) ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            'Bonuses',
+                            style: GoogleFonts.outfit(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (result.completionBonus > 0)
+                            _BonusRow(
+                              label: 'Completion',
+                              value: result.completionBonus,
+                            ),
+                          if (result.noNotesBonus > 0)
+                            _BonusRow(
+                              label: 'No notes',
+                              value: result.noNotesBonus,
+                            ),
+                          if (result.efficiencyBonus > 0)
+                            _BonusRow(
+                              label: 'Efficiency',
+                              value: result.efficiencyBonus,
+                            ),
+                          if (result.timeBonus > 0)
+                            _BonusRow(
+                              label: 'Time',
+                              value: result.timeBonus,
+                            ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),
               FilledButton.icon(
-                onPressed: () => _share(context),
-                icon: const Icon(Icons.share_outlined),
-                label: const Text('Share'),
+                onPressed: _sharing ? null : () => _share(context),
+                icon: _sharing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.share_outlined),
+                label: Text(_sharing ? 'Preparing…' : 'Share'),
               ),
               const SizedBox(height: 10),
               FilledButton.tonal(
-                onPressed: onNextGame,
+                onPressed: widget.onNextGame,
                 child: const Text('Next Game'),
               ),
               const SizedBox(height: 8),
               TextButton(
-                onPressed: onBackToMenu,
+                onPressed: widget.onBackToMenu,
                 child: const Text('Back to menu'),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ShareResultCard extends StatelessWidget {
+  final GameResult result;
+  final String elapsedLabel;
+
+  const _ShareResultCard({
+    required this.result,
+    required this.elapsedLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const width = 360.0;
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.surface,
+      child: Container(
+        width: width,
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Sudoku',
+              style: GoogleFonts.outfit(
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              result.difficulty.label,
+              style: GoogleFonts.outfit(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              '${result.score}',
+              style: GoogleFonts.outfit(
+                fontSize: 48,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+                height: 1,
+              ),
+            ),
+            Text(
+              'points',
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: _ShareStat(label: 'Time', value: elapsedLabel),
+                ),
+                Expanded(
+                  child: _ShareStat(
+                    label: 'Errors',
+                    value: '${result.mistakes}',
+                  ),
+                ),
+                Expanded(
+                  child: _ShareStat(
+                    label: 'Combo',
+                    value: '${result.maxCombo}',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            QrImageView(
+              data: AppLinks.downloadUrl,
+              size: 112,
+              backgroundColor: colors.surface,
+              eyeStyle: QrEyeStyle(
+                eyeShape: QrEyeShape.square,
+                color: colors.onSurface,
+              ),
+              dataModuleStyle: QrDataModuleStyle(
+                dataModuleShape: QrDataModuleShape.square,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Scan to download',
+              style: GoogleFonts.outfit(
+                fontSize: 12,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareStat extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ShareStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.outfit(
+            fontSize: 11,
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: GoogleFonts.outfit(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: colors.onSurface,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/difficulty.dart';
 import '../models/game_score.dart';
 import '../models/sudoku_board.dart';
+import '../sudoku/hint_engine.dart';
 import '../widgets/sudoku_grid.dart';
 import '../widgets/number_pad.dart';
 import 'game_summary_screen.dart';
@@ -49,6 +50,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _feedbackToken = 0;
 
   final GameScore _gameScore = GameScore();
+  int _hintsUsed = 0;
+  (int, int)? _hintAnchor;
+  HintPlacement? _pendingHint;
 
   /// Digit to emphasize in notes when a filled cell is selected.
   int? get _highlightedDigit {
@@ -286,59 +290,91 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _clearSelection();
       _mistakes = 0;
       _continuePromptShown = false;
+      _hintsUsed = 0;
+      _hintAnchor = null;
+      _pendingHint = null;
       _gameScore.reset();
     });
     _resetTimer();
   }
 
-  void _onHint() {
-    if (_difficulty == Difficulty.extreme) return;
-    if (_highlightAnchor == null) return;
+  Future<void> _onHint() async {
     if (_manuallyPaused) return;
-    final (row, col) = _highlightAnchor!;
+    if (_pendingHint != null) return;
+    if (_difficulty.hintLimit <= 0) return;
+    if (_hintsUsed >= _difficulty.hintLimit) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'No hints left ($_hintsUsed/${_difficulty.hintLimit}).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final hint = _board.findHint();
+    if (hint == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hint available right now.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _pendingHint = hint;
+      _hintAnchor = (hint.row, hint.col);
+      _selectedCells
+        ..clear()
+        ..add((hint.row, hint.col));
+      _highlightAnchor = (hint.row, hint.col);
+    });
+  }
+
+  Future<void> _confirmHint() async {
+    final hint = _pendingHint;
+    if (hint == null || _manuallyPaused) return;
+    if (!_board.isEditable(hint.row, hint.col)) {
+      setState(() {
+        _pendingHint = null;
+        _hintAnchor = null;
+      });
+      return;
+    }
+
     var solved = false;
     setState(() {
-      if (_board.applyHint(row, col)) {
-        (int, int) flashAt = (row, col);
-        if (_gameScore.registerCorrect(
-              row: row,
-              col: col,
-              board: _board,
-              difficulty: _difficulty,
-              fromHint: true,
-            ) ==
-            null) {
-          final other = _awardAnyNewCorrectFromHint();
-          if (other != null) flashAt = other;
-        }
-        _feedbackCell = flashAt;
-        _feedbackCorrect = true;
-        _feedbackToken++;
-        solved = _board.isSolved;
-      }
+      _board.setCell(hint.row, hint.col, hint.value);
+      _gameScore.registerCorrect(
+        row: hint.row,
+        col: hint.col,
+        board: _board,
+        difficulty: _difficulty,
+        fromHint: true,
+      );
+      _hintsUsed++;
+      _feedbackCell = (hint.row, hint.col);
+      _feedbackCorrect = true;
+      _feedbackToken++;
+      _pendingHint = null;
+      _hintAnchor = null;
+      solved = _board.isSolved;
     });
+
     if (solved) {
       _pauseTimer();
-      _finishGame();
+      await _finishGame();
     }
   }
 
-  /// Fallback when HintEngine fills a cell other than the selection.
-  (int, int)? _awardAnyNewCorrectFromHint() {
-    for (var r = 0; r < SudokuBoard.size; r++) {
-      for (var c = 0; c < SudokuBoard.size; c++) {
-        if (!_board.isCorrect(r, c)) continue;
-        final award = _gameScore.registerCorrect(
-          row: r,
-          col: c,
-          board: _board,
-          difficulty: _difficulty,
-          fromHint: true,
-        );
-        if (award != null) return (r, c);
-      }
-    }
-    return null;
+  void _dismissHint() {
+    if (_pendingHint == null) return;
+    setState(() {
+      _pendingHint = null;
+      _hintAnchor = null;
+    });
   }
 
   Future<void> _newGame({Difficulty? difficulty}) async {
@@ -382,6 +418,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _draftMode = false;
         _mistakes = 0;
         _continuePromptShown = false;
+        _hintsUsed = 0;
+        _hintAnchor = null;
+        _pendingHint = null;
         _gameScore.reset();
       });
       _resetTimer();
@@ -544,7 +583,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                               SudokuGrid(
                                 board: _board,
                                 selectedCells: _selectedCells,
-                                highlightAnchor: _highlightAnchor,
+                                highlightAnchor:
+                                    _pendingHint == null ? _highlightAnchor : null,
+                                hintAnchor: _hintAnchor,
                                 highlightedDigit: _highlightedDigit,
                                 draftMode: _draftMode,
                                 feedbackCell: _feedbackCell,
@@ -575,33 +616,48 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       onMenu: _goToMenu,
                       onReset: _confirmReset,
                       onHint: _onHint,
-                      hintEnabled: _difficulty != Difficulty.extreme,
+                      hintEnabled: _pendingHint == null &&
+                          _difficulty.hintLimit > 0 &&
+                          _hintsUsed < _difficulty.hintLimit &&
+                          !_manuallyPaused,
+                      hintLabel: _difficulty.hintLimit <= 0
+                          ? 'Hint'
+                          : 'Hint (${_difficulty.hintLimit - _hintsUsed})',
                     ),
                     const SizedBox(height: 10),
-                    NumberPad(
-                      onNumberTap: _onNumberTap,
-                      onUndo: _onUndo,
-                      onPauseToggle: _toggleManualPause,
-                      onDraftToggle: () {
-                        setState(() {
-                          _draftMode = !_draftMode;
-                          if (!_draftMode) {
-                            // Keep at most one cell when leaving draft mode.
-                            if (_selectedCells.length > 1) {
-                              final keep = _highlightAnchor ??
-                                  _selectedCells.first;
-                              _selectedCells
-                                ..clear()
-                                ..add(keep);
-                              _highlightAnchor = keep;
+                    if (_pendingHint != null)
+                      _HintCoachPanel(
+                        hint: _pendingHint!,
+                        hintsRemaining: _difficulty.hintLimit - _hintsUsed,
+                        hintLimit: _difficulty.hintLimit,
+                        onGotIt: _confirmHint,
+                        onDismiss: _dismissHint,
+                      )
+                    else
+                      NumberPad(
+                        onNumberTap: _onNumberTap,
+                        onUndo: _onUndo,
+                        onPauseToggle: _toggleManualPause,
+                        onDraftToggle: () {
+                          setState(() {
+                            _draftMode = !_draftMode;
+                            if (!_draftMode) {
+                              // Keep at most one cell when leaving draft mode.
+                              if (_selectedCells.length > 1) {
+                                final keep = _highlightAnchor ??
+                                    _selectedCells.first;
+                                _selectedCells
+                                  ..clear()
+                                  ..add(keep);
+                                _highlightAnchor = keep;
+                              }
                             }
-                          }
-                        });
-                      },
-                      draftMode: _draftMode,
-                      paused: _manuallyPaused,
-                      canUndo: _board.canUndo,
-                    ),
+                          });
+                        },
+                        draftMode: _draftMode,
+                        paused: _manuallyPaused,
+                        canUndo: _board.canUndo,
+                      ),
                   ],
                 ),
               ),
@@ -610,6 +666,99 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         ),
       ),
     ),
+    );
+  }
+}
+
+class _HintCoachPanel extends StatelessWidget {
+  final HintPlacement hint;
+  final int hintsRemaining;
+  final int hintLimit;
+  final VoidCallback onGotIt;
+  final VoidCallback onDismiss;
+
+  const _HintCoachPanel({
+    required this.hint,
+    required this.hintsRemaining,
+    required this.hintLimit,
+    required this.onGotIt,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.surfaceContainerHighest,
+      elevation: 1,
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 200,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lightbulb, color: colors.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${hint.technique.label} · ${hint.value}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.close, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Text(
+                    hint.description,
+                    style: GoogleFonts.outfit(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Left after: ${hintsRemaining - 1}/$hintLimit',
+                      style: GoogleFonts.outfit(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: onGotIt,
+                    child: const Text('Got it'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -830,12 +979,14 @@ class _GameActions extends StatelessWidget {
   final VoidCallback onReset;
   final VoidCallback onHint;
   final bool hintEnabled;
+  final String hintLabel;
 
   const _GameActions({
     required this.onMenu,
     required this.onReset,
     required this.onHint,
     this.hintEnabled = true,
+    this.hintLabel = 'Hint',
   });
 
   @override
@@ -861,7 +1012,7 @@ class _GameActions extends StatelessWidget {
         Expanded(
           child: _ActionChip(
             icon: Icons.lightbulb_outline,
-            label: 'Hint',
+            label: hintLabel,
             onTap: onHint,
             enabled: hintEnabled,
           ),

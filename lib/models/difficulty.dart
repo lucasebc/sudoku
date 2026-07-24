@@ -3,6 +3,7 @@ enum Difficulty {
   easy(
     label: 'Easy',
     allowedMistakes: 4,
+    hintLimit: 4,
     minScore: 0,
     maxScore: 80,
     minClues: 36,
@@ -11,6 +12,7 @@ enum Difficulty {
   medium(
     label: 'Medium',
     allowedMistakes: 2,
+    hintLimit: 2,
     minScore: 81,
     maxScore: 180,
     minClues: 32,
@@ -19,6 +21,7 @@ enum Difficulty {
   hard(
     label: 'Hard',
     allowedMistakes: 2,
+    hintLimit: 1,
     minScore: 181,
     maxScore: 350,
     minClues: 24,
@@ -27,6 +30,7 @@ enum Difficulty {
   expert(
     label: 'Expert',
     allowedMistakes: 0,
+    hintLimit: 1,
     minScore: 351,
     maxScore: 600,
     minClues: 20,
@@ -35,6 +39,7 @@ enum Difficulty {
   extreme(
     label: 'Extreme',
     allowedMistakes: 0,
+    hintLimit: 0,
     minScore: 601,
     maxScore: null,
     minClues: 17,
@@ -44,6 +49,7 @@ enum Difficulty {
   const Difficulty({
     required this.label,
     required this.allowedMistakes,
+    required this.hintLimit,
     required this.minScore,
     required this.maxScore,
     required this.minClues,
@@ -52,6 +58,8 @@ enum Difficulty {
 
   final String label;
   final int allowedMistakes;
+  /// Max hints per puzzle (0 = disabled).
+  final int hintLimit;
   final int minScore;
   final int? maxScore;
   final int minClues;

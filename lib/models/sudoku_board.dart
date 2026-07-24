@@ -6,6 +6,7 @@ import 'difficulty.dart';
 import '../sudoku/sudoku_generator.dart';
 import '../sudoku/statistics.dart';
 import '../sudoku/hint_engine.dart';
+import '../sudoku/solving_technique.dart';
 import '../sudoku/grid_utils.dart';
 
 /// Represents the state of a single Sudoku cell.
@@ -123,21 +124,42 @@ class SudokuBoard {
     return !cells[row][col].prefilled && !isCorrect(row, col);
   }
 
-  /// Applies a logical hint when possible; otherwise fills from the solution.
-  bool applyHint(int row, int col) {
-    if (!isEditable(row, col)) return false;
-
+  /// Finds the next logical placement without applying it.
+  HintPlacement? findHint() {
     final puzzle = [
       for (var r = 0; r < size; r++)
         [for (var c = 0; c < size; c++) cells[r][c].value],
     ];
     final hint = HintEngine().nextPlacement(puzzle);
-    if (hint != null) {
-      setCell(hint.row, hint.col, hint.value);
-      return true;
-    }
+    if (hint != null) return hint;
 
-    setCell(row, col, solution[row][col]);
+    // Fallback: first editable empty cell from the solution.
+    for (var r = 0; r < size; r++) {
+      for (var c = 0; c < size; c++) {
+        if (!isEditable(r, c)) continue;
+        if (cells[r][c].value != 0) continue;
+        return HintPlacement(
+          row: r,
+          col: c,
+          value: solution[r][c],
+          technique: SolvingTechnique.nakedSingle,
+          unit: HintUnit.cell,
+          description:
+              'Looking at row ${r + 1}, column ${c + 1}: the only digit '
+              'that fits here is ${solution[r][c]}.',
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Applies a logical hint when possible; otherwise fills from the solution.
+  /// Prefer [findHint] + [setCell] when the UI needs technique metadata.
+  bool applyHint(int row, int col) {
+    final hint = findHint();
+    if (hint == null) return false;
+    if (!isEditable(hint.row, hint.col)) return false;
+    setCell(hint.row, hint.col, hint.value);
     return true;
   }
 
@@ -306,12 +328,12 @@ class SudokuBoard {
     return false;
   }
 
-  /// True when [number] appears as a note only once in the cell's row, column
-  /// or box (unique candidate highlight).
+  /// True when [number] is the only note of that digit in the cell's row,
+  /// column **and** box (avoids bolding duplicates within a house).
   bool isUniqueNote(int row, int col, int number) {
     if (!cells[row][col].notes.contains(number)) return false;
-    return _noteCountInRow(row, number) == 1 ||
-        _noteCountInCol(col, number) == 1 ||
+    return _noteCountInRow(row, number) == 1 &&
+        _noteCountInCol(col, number) == 1 &&
         _noteCountInBox(row, col, number) == 1;
   }
 
