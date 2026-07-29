@@ -32,32 +32,39 @@ class HintEngine {
 
   /// Next digit placement with metadata for a localized explanation.
   HintPlacement? nextPlacement(List<List<int>> puzzle) {
-    final grid = [
-      for (final row in puzzle) [...row],
-    ];
-    for (var i = 0; i < 40; i++) {
-      final step = _solver.nextHint(grid);
-      if (step == null) return null;
-      if (step.row != null && step.col != null && step.value != null) {
-        final unit = _unitFor(step);
-        return HintPlacement(
-          row: step.row!,
-          col: step.col!,
-          value: step.value!,
-          technique: step.technique,
-          unit: unit,
-        );
-      }
+    final step = _solver.nextHint(puzzle);
+    if (step == null) return null;
+    if (step.row != null && step.col != null && step.value != null) {
+      final unit = _unitFor(step);
+      return HintPlacement(
+        row: step.row!,
+        col: step.col!,
+        value: step.value!,
+        technique: step.technique,
+        unit: unit,
+      );
     }
     return null;
   }
 
   HintUnit _unitFor(TechniqueStep step) {
-    final raw = step.description.toLowerCase();
-    if (raw.contains('row')) return HintUnit.row;
-    if (raw.contains('column') || raw.contains('col ')) return HintUnit.column;
-    if (raw.contains('box')) return HintUnit.box;
-    if (step.technique == SolvingTechnique.nakedSingle) return HintUnit.cell;
-    return HintUnit.cell;
+    switch (step.unitContext) {
+      case TechniqueUnitContext.row:
+        return HintUnit.row;
+      case TechniqueUnitContext.column:
+        return HintUnit.column;
+      case TechniqueUnitContext.box:
+        return HintUnit.box;
+      case TechniqueUnitContext.cell:
+        return HintUnit.cell;
+      case TechniqueUnitContext.unknown:
+        final raw = step.description.toLowerCase();
+        if (raw.contains('row')) return HintUnit.row;
+        if (raw.contains('column') || raw.contains('col ')) {
+          return HintUnit.column;
+        }
+        if (raw.contains('box')) return HintUnit.box;
+        return HintUnit.cell;
+    }
   }
 }

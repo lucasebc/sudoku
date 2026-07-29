@@ -6,6 +6,10 @@ import 'sudoku_board.dart';
 /// Result of awarding points for a single correct placement.
 class ScoreAward {
   final int points;
+  final int basePoints;
+  final int rowBonusPoints;
+  final int colBonusPoints;
+  final int boxBonusPoints;
   final int combo;
   final bool completedRow;
   final bool completedCol;
@@ -13,6 +17,10 @@ class ScoreAward {
 
   const ScoreAward({
     required this.points,
+    required this.basePoints,
+    required this.rowBonusPoints,
+    required this.colBonusPoints,
+    required this.boxBonusPoints,
     required this.combo,
     this.completedRow = false,
     this.completedCol = false,
@@ -89,8 +97,7 @@ class GameScore {
   final Set<int> _scoredCols = {};
   final Set<(int, int)> _scoredBoxes = {};
 
-  double get errorOnus =>
-      math.max(minErrorOnus, 1.0 - mistakes * 0.10);
+  double get errorOnus => math.max(minErrorOnus, 1.0 - mistakes * 0.10);
 
   static double comboMultiplier(int combo) {
     if (combo >= 40) return 3.0;
@@ -151,7 +158,11 @@ class GameScore {
     }
 
     final comboMult = fromHint ? 1.0 : comboMultiplier(combo);
-    var movePoints = baseCorrect * comboMult;
+    final rawBasePoints = baseCorrect * comboMult;
+    var rawRowBonus = 0;
+    var rawColBonus = 0;
+    var rawBoxBonus = 0;
+    var rawTotalPoints = rawBasePoints;
 
     var completedRow = false;
     var completedCol = false;
@@ -159,26 +170,45 @@ class GameScore {
 
     if (!_scoredRows.contains(row) && _isRowComplete(board, row)) {
       _scoredRows.add(row);
-      movePoints += rowBonus;
+      rawRowBonus = rowBonus;
+      rawTotalPoints += rowBonus;
       completedRow = true;
     }
     if (!_scoredCols.contains(col) && _isColComplete(board, col)) {
       _scoredCols.add(col);
-      movePoints += colBonus;
+      rawColBonus = colBonus;
+      rawTotalPoints += colBonus;
       completedCol = true;
     }
     final boxKey = (row ~/ SudokuBoard.boxSize, col ~/ SudokuBoard.boxSize);
     if (!_scoredBoxes.contains(boxKey) && _isBoxComplete(board, row, col)) {
       _scoredBoxes.add(boxKey);
-      movePoints += boxBonus;
+      rawBoxBonus = boxBonus;
+      rawTotalPoints += boxBonus;
       completedBox = true;
     }
 
-    final awarded = _applyGlobalMultipliers(movePoints, difficulty);
-    score += awarded;
+    final awardedTotal = _applyGlobalMultipliers(rawTotalPoints, difficulty);
+    final awardedRowBonus = rawRowBonus > 0
+        ? _applyGlobalMultipliers(rawRowBonus.toDouble(), difficulty)
+        : 0;
+    final awardedColBonus = rawColBonus > 0
+        ? _applyGlobalMultipliers(rawColBonus.toDouble(), difficulty)
+        : 0;
+    final awardedBoxBonus = rawBoxBonus > 0
+        ? _applyGlobalMultipliers(rawBoxBonus.toDouble(), difficulty)
+        : 0;
+    final awardedBase =
+        awardedTotal - awardedRowBonus - awardedColBonus - awardedBoxBonus;
+
+    score += awardedTotal;
 
     return ScoreAward(
-      points: awarded,
+      points: awardedTotal,
+      basePoints: awardedBase,
+      rowBonusPoints: awardedRowBonus,
+      colBonusPoints: awardedColBonus,
+      boxBonusPoints: awardedBoxBonus,
       combo: combo,
       completedRow: completedRow,
       completedCol: completedCol,

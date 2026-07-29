@@ -127,6 +127,7 @@ class SudokuSolver {
           col: dig.$2,
           value: dig.$3,
           description: 'Search / advanced inference',
+          unitContext: TechniqueUnitContext.unknown,
         ),
       );
       GridUtils.place(grid, candidates, dig.$1, dig.$2, dig.$3);
@@ -233,6 +234,7 @@ class SudokuSolver {
               col: c,
               value: value,
               description: 'Naked single at ($r,$c) = $value',
+              unitContext: TechniqueUnitContext.cell,
             ),
             placement: (r, c, value),
           );
@@ -264,6 +266,7 @@ class SudokuSolver {
               col: c,
               value: digit,
               description: 'Hidden single $digit in row $r',
+              unitContext: TechniqueUnitContext.row,
             ),
             placement: (r, c, digit),
           );
@@ -288,6 +291,7 @@ class SudokuSolver {
               col: c,
               value: digit,
               description: 'Hidden single $digit in column $c',
+              unitContext: TechniqueUnitContext.column,
             ),
             placement: (r, c, digit),
           );
@@ -316,6 +320,7 @@ class SudokuSolver {
               col: c,
               value: digit,
               description: 'Hidden single $digit in box $box',
+              unitContext: TechniqueUnitContext.box,
             ),
             placement: (r, c, digit),
           );

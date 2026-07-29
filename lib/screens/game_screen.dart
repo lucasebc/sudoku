@@ -6,9 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n_labels.dart';
 import '../models/difficulty.dart';
+import '../models/game_history.dart';
 import '../models/game_score.dart';
 import '../models/sudoku_board.dart';
 import '../sudoku/hint_engine.dart';
+import '../utils/game_history_store.dart';
 import '../widgets/sudoku_grid.dart';
 import '../widgets/number_pad.dart';
 import 'game_summary_screen.dart';
@@ -52,6 +54,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _feedbackToken = 0;
 
   final GameScore _gameScore = GameScore();
+  final List<GameMoveRecord> _matchMoves = [];
   int _hintsUsed = 0;
   (int, int)? _hintAnchor;
   HintPlacement? _pendingHint;
@@ -69,8 +72,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _difficulty = widget.difficulty;
-    _board = widget.initialBoard ??
-        SudokuBoard.generateWithClues(_difficulty.clues);
+    _board =
+        widget.initialBoard ?? SudokuBoard.generateWithClues(_difficulty.clues);
     _startTimer();
   }
 
@@ -202,6 +205,64 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _highlightAnchor = null;
   }
 
+  void _recordScoringMove({
+    int? row,
+    int? col,
+    int? value,
+    required ScoreAward award,
+    required MoveSource source,
+    String? hintTitle,
+    String? hintText,
+  }) {
+    final previousScore =
+        _matchMoves.isEmpty ? 0 : _matchMoves.last.runningScore;
+    var runningScore = previousScore;
+
+    runningScore += award.basePoints;
+    _matchMoves.add(
+      GameMoveRecord(
+        row: row,
+        col: col,
+        value: value,
+        pointsGained: award.basePoints,
+        runningScore: runningScore,
+        combo: award.combo,
+        source: source,
+        hintTitle: hintTitle,
+        hintText: hintText,
+      ),
+    );
+
+    void appendCompletionBonus({
+      required int bonusPoints,
+      required MoveSource bonusSource,
+    }) {
+      if (bonusPoints <= 0) return;
+      runningScore += bonusPoints;
+      _matchMoves.add(
+        GameMoveRecord(
+          pointsGained: bonusPoints,
+          runningScore: runningScore,
+          combo: award.combo,
+          source: bonusSource,
+        ),
+      );
+    }
+
+    appendCompletionBonus(
+      bonusPoints: award.rowBonusPoints,
+      bonusSource: MoveSource.bonusRowCompletion,
+    );
+    appendCompletionBonus(
+      bonusPoints: award.colBonusPoints,
+      bonusSource: MoveSource.bonusColCompletion,
+    );
+    appendCompletionBonus(
+      bonusPoints: award.boxBonusPoints,
+      bonusSource: MoveSource.bonusBoxCompletion,
+    );
+  }
+
   Future<void> _onNumberTap(int number) async {
     if (_manuallyPaused) return;
 
@@ -224,13 +285,33 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       if (wrong) {
         _mistakes++;
         _gameScore.registerMistake();
+        _matchMoves.add(
+          GameMoveRecord(
+            row: row,
+            col: col,
+            value: number,
+            pointsGained: 0,
+            runningScore: _gameScore.score,
+            combo: _gameScore.combo,
+            source: MoveSource.wrong,
+          ),
+        );
       } else {
-        _gameScore.registerCorrect(
+        final award = _gameScore.registerCorrect(
           row: row,
           col: col,
           board: _board,
           difficulty: _difficulty,
         );
+        if (award != null) {
+          _recordScoringMove(
+            row: row,
+            col: col,
+            value: number,
+            award: award,
+            source: MoveSource.manual,
+          );
+        }
       }
       _feedbackCell = (row, col);
       _feedbackCorrect = !wrong;
@@ -299,6 +380,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _hintAnchor = null;
       _pendingHint = null;
       _gameScore.reset();
+      _matchMoves.clear();
     });
     _resetTimer();
   }
@@ -324,7 +406,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (hint == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).gameNoHintAvailable)),
+        SnackBar(
+            content: Text(AppLocalizations.of(context).gameNoHintAvailable)),
       );
       return;
     }
@@ -342,6 +425,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Future<void> _confirmHint() async {
     final hint = _pendingHint;
     if (hint == null || _manuallyPaused) return;
+    final l10n = AppLocalizations.of(context);
     if (!_board.isEditable(hint.row, hint.col)) {
       setState(() {
         _pendingHint = null;
@@ -353,13 +437,24 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     var solved = false;
     setState(() {
       _board.setCell(hint.row, hint.col, hint.value);
-      _gameScore.registerCorrect(
+      final award = _gameScore.registerCorrect(
         row: hint.row,
         col: hint.col,
         board: _board,
         difficulty: _difficulty,
         fromHint: true,
       );
+      if (award != null) {
+        _recordScoringMove(
+          row: hint.row,
+          col: hint.col,
+          value: hint.value,
+          award: award,
+          source: MoveSource.hint,
+          hintTitle: techniqueLabel(l10n, hint.technique),
+          hintText: hintDescription(l10n, hint),
+        );
+      }
       _hintsUsed++;
       _feedbackCell = (hint.row, hint.col);
       _feedbackCorrect = true;
@@ -414,8 +509,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
     try {
       final nextDifficulty = difficulty ?? _difficulty;
-      final board =
-          await SudokuBoard.generateAsync(difficulty: nextDifficulty);
+      final board = await SudokuBoard.generateAsync(difficulty: nextDifficulty);
       if (!mounted) return;
       Navigator.of(context).pop();
       setState(() {
@@ -429,6 +523,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _hintAnchor = null;
         _pendingHint = null;
         _gameScore.reset();
+        _matchMoves.clear();
       });
       _resetTimer();
     } catch (error, stack) {
@@ -493,7 +588,39 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return result ?? false;
   }
 
+  Future<void> _showWinDialog() async {
+    final l10n = AppLocalizations.of(context);
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'win-popup',
+      barrierColor: Colors.black.withOpacity(0.35),
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          _AutoDismissWinPopup(
+        title: l10n.gameWinTitle,
+        message: l10n.gameWinMessage,
+        autoDismissAfter: const Duration(seconds: 1),
+      ),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.9, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _finishGame() async {
+    final scoreBeforeBonuses = _gameScore.score;
     _gameScore.applyCompletionBonuses(
       difficulty: _difficulty,
       elapsed: _displayedElapsed,
@@ -505,6 +632,34 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       elapsed: _displayedElapsed,
     );
 
+    var runningScore = scoreBeforeBonuses;
+    void appendBonusEvent(MoveSource source, int bonusPoints) {
+      if (bonusPoints <= 0) return;
+      runningScore += bonusPoints;
+      _matchMoves.add(
+        GameMoveRecord(
+          pointsGained: bonusPoints,
+          runningScore: runningScore,
+          combo: _gameScore.combo,
+          source: source,
+        ),
+      );
+    }
+
+    appendBonusEvent(MoveSource.bonusCompletion, result.completionBonus);
+    appendBonusEvent(MoveSource.bonusNoNotes, result.noNotesBonus);
+    appendBonusEvent(MoveSource.bonusEfficiency, result.efficiencyBonus);
+    appendBonusEvent(MoveSource.bonusTime, result.timeBonus);
+
+    final historyEntry = GameHistoryEntry(
+      playedAt: DateTime.now(),
+      result: result,
+      moves: List<GameMoveRecord>.from(_matchMoves),
+    );
+    await GameHistoryStore.appendHistory(historyEntry);
+
+    if (!mounted) return;
+    await _showWinDialog();
     if (!mounted) return;
     await Navigator.of(context).push<void>(
       PageRouteBuilder<void>(
@@ -513,6 +668,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         pageBuilder: (context, animation, secondaryAnimation) {
           return GameSummaryScreen(
             result: result,
+            focusedHistoryPlayedAtMs:
+                historyEntry.playedAt.millisecondsSinceEpoch,
             onNextGame: () {
               Navigator.of(context).pop();
               _newGame();
@@ -556,128 +713,225 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _onSystemPop();
       },
       child: Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
-          child: Column(
-            children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const statusBlockHeight = 28.0;
-                    const gap = 6.0;
-                    final side = math.min(
-                      constraints.maxWidth,
-                      constraints.maxHeight - statusBlockHeight - gap,
-                    );
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+            child: Column(
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const statusBlockHeight = 28.0;
+                      const gap = 6.0;
+                      final side = math.min(
+                        constraints.maxWidth,
+                        constraints.maxHeight - statusBlockHeight - gap,
+                      );
 
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: _GameStatusBar(
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: _GameStatusBar(
                               difficulty: difficultyLabel(l10n, _difficulty),
                               time: _formatElapsed(_displayedElapsed),
                               score: _gameScore.score,
                               errors: _mistakes,
                               errorsLabel: errorsLabel,
                             ),
-                        ),
-                        const SizedBox(height: gap),
-                        SizedBox(
-                          width: side,
-                          height: side,
-                          child: Stack(
-                            children: [
-                              SudokuGrid(
-                                board: _board,
-                                selectedCells: _selectedCells,
-                                highlightAnchor:
-                                    _pendingHint == null ? _highlightAnchor : null,
-                                hintAnchor: _hintAnchor,
-                                highlightedDigit: _highlightedDigit,
-                                draftMode: _draftMode,
-                                feedbackCell: _feedbackCell,
-                                feedbackCorrect: _feedbackCorrect,
-                                feedbackToken: _feedbackToken,
-                                onCellTap: _onCellTap,
-                                onSelectionDragStart: _onSelectionDragStart,
-                                onCellDragged: _onCellDragged,
-                              ),
-                              if (_manuallyPaused)
-                                const Positioned.fill(
-                                  child: _PauseOverlay(),
-                                ),
-                            ],
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  children: [
-                    _GameActions(
-                      onMenu: _goToMenu,
-                      onReset: _confirmReset,
-                      onHint: _onHint,
-                      hintEnabled: _pendingHint == null &&
-                          _difficulty.hintLimit > 0 &&
-                          _hintsUsed < _difficulty.hintLimit &&
-                          !_manuallyPaused,
-                      hintLabel: _difficulty.hintLimit <= 0
-                          ? l10n.gameHint
-                          : l10n.gameHintWithCount(
-                              _difficulty.hintLimit - _hintsUsed,
+                          const SizedBox(height: gap),
+                          SizedBox(
+                            width: side,
+                            height: side,
+                            child: Stack(
+                              children: [
+                                SudokuGrid(
+                                  board: _board,
+                                  selectedCells: _selectedCells,
+                                  highlightAnchor: _pendingHint == null
+                                      ? _highlightAnchor
+                                      : null,
+                                  hintAnchor: _hintAnchor,
+                                  highlightedDigit: _highlightedDigit,
+                                  draftMode: _draftMode,
+                                  feedbackCell: _feedbackCell,
+                                  feedbackCorrect: _feedbackCorrect,
+                                  feedbackToken: _feedbackToken,
+                                  onCellTap: _onCellTap,
+                                  onSelectionDragStart: _onSelectionDragStart,
+                                  onCellDragged: _onCellDragged,
+                                ),
+                                if (_manuallyPaused)
+                                  const Positioned.fill(
+                                    child: _PauseOverlay(),
+                                  ),
+                              ],
                             ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (_pendingHint != null)
-                      _HintCoachPanel(
-                        hint: _pendingHint!,
-                        hintsRemaining: _difficulty.hintLimit - _hintsUsed,
-                        hintLimit: _difficulty.hintLimit,
-                        onGotIt: _confirmHint,
-                        onDismiss: _dismissHint,
-                      )
-                    else
-                      NumberPad(
-                        onNumberTap: _onNumberTap,
-                        onUndo: _onUndo,
-                        onPauseToggle: _toggleManualPause,
-                        onDraftToggle: () {
-                          setState(() {
-                            _draftMode = !_draftMode;
-                            if (!_draftMode) {
-                              // Keep at most one cell when leaving draft mode.
-                              if (_selectedCells.length > 1) {
-                                final keep = _highlightAnchor ??
-                                    _selectedCells.first;
-                                _selectedCells
-                                  ..clear()
-                                  ..add(keep);
-                                _highlightAnchor = keep;
-                              }
-                            }
-                          });
-                        },
-                        draftMode: _draftMode,
-                        paused: _manuallyPaused,
-                        canUndo: _board.canUndo,
-                      ),
-                  ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    children: [
+                      _GameActions(
+                        onMenu: _goToMenu,
+                        onReset: _confirmReset,
+                        onHint: _onHint,
+                        hintEnabled: _pendingHint == null &&
+                            _difficulty.hintLimit > 0 &&
+                            _hintsUsed < _difficulty.hintLimit &&
+                            !_manuallyPaused,
+                        hintLabel: _difficulty.hintLimit <= 0
+                            ? l10n.gameHint
+                            : l10n.gameHintWithCount(
+                                _difficulty.hintLimit - _hintsUsed,
+                              ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_pendingHint != null)
+                        _HintCoachPanel(
+                          hint: _pendingHint!,
+                          hintsRemaining: _difficulty.hintLimit - _hintsUsed,
+                          hintLimit: _difficulty.hintLimit,
+                          onGotIt: _confirmHint,
+                          onDismiss: _dismissHint,
+                        )
+                      else
+                        NumberPad(
+                          onNumberTap: _onNumberTap,
+                          onUndo: _onUndo,
+                          onPauseToggle: _toggleManualPause,
+                          onDraftToggle: () {
+                            setState(() {
+                              _draftMode = !_draftMode;
+                              if (!_draftMode) {
+                                // Keep at most one cell when leaving draft mode.
+                                if (_selectedCells.length > 1) {
+                                  final keep =
+                                      _highlightAnchor ?? _selectedCells.first;
+                                  _selectedCells
+                                    ..clear()
+                                    ..add(keep);
+                                  _highlightAnchor = keep;
+                                }
+                              }
+                            });
+                          },
+                          draftMode: _draftMode,
+                          paused: _manuallyPaused,
+                          canUndo: _board.canUndo,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class _AutoDismissWinPopup extends StatefulWidget {
+  final String title;
+  final String message;
+  final Duration autoDismissAfter;
+
+  const _AutoDismissWinPopup({
+    required this.title,
+    required this.message,
+    required this.autoDismissAfter,
+  });
+
+  @override
+  State<_AutoDismissWinPopup> createState() => _AutoDismissWinPopupState();
+}
+
+class _AutoDismissWinPopupState extends State<_AutoDismissWinPopup> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(widget.autoDismissAfter, () {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.96, end: 1),
+            duration: const Duration(milliseconds: 360),
+            curve: Curves.easeOutBack,
+            builder: (context, value, child) => Transform.scale(
+              scale: value,
+              child: child,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: const [
+                  BoxShadow(
+                    blurRadius: 28,
+                    spreadRadius: 2,
+                    offset: Offset(0, 10),
+                    color: Color(0x33000000),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.emoji_events_rounded,
+                      color: colors.primary,
+                      size: 44,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.message,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        fontSize: 14,
+                        height: 1.3,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -916,9 +1170,7 @@ class _StatusItemState extends State<_StatusItem>
   @override
   void didUpdateWidget(covariant _StatusItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_ready &&
-        widget.animateKey != null &&
-        widget.animateKey != _lastKey) {
+    if (_ready && widget.animateKey != null && widget.animateKey != _lastKey) {
       _lastKey = widget.animateKey;
       _controller.forward(from: 0);
     }
@@ -962,9 +1214,7 @@ class _StatusItemState extends State<_StatusItem>
               );
               final fg = Color.lerp(colors.primary, pulseColor, t * 0.85)!;
               return Transform.scale(
-                scale: widget.pulseKind == _StatusPulse.none
-                    ? 1
-                    : _scale.value,
+                scale: widget.pulseKind == _StatusPulse.none ? 1 : _scale.value,
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1058,9 +1308,7 @@ class _ActionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final bg = enabled ? colors.primary : colors.surfaceContainerHighest;
-    final fg = enabled
-        ? colors.onPrimary
-        : colors.onSurface.withOpacity(0.35);
+    final fg = enabled ? colors.onPrimary : colors.onSurface.withOpacity(0.35);
 
     return Material(
       color: bg,

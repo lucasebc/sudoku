@@ -19,6 +19,9 @@ enum SolvingTechnique {
   final int weight;
 }
 
+/// Unit context that explains why a placement is valid.
+enum TechniqueUnitContext { row, column, box, cell, unknown }
+
 /// One recorded application of a technique while analyzing/solving.
 class TechniqueStep {
   final SolvingTechnique technique;
@@ -26,6 +29,7 @@ class TechniqueStep {
   final int? col;
   final int? value;
   final String description;
+  final TechniqueUnitContext unitContext;
 
   const TechniqueStep({
     required this.technique,
@@ -33,5 +37,6 @@ class TechniqueStep {
     this.col,
     this.value,
     this.description = '',
+    this.unitContext = TechniqueUnitContext.unknown,
   });
 }

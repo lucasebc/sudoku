@@ -122,6 +122,12 @@ abstract class AppLocalizations {
   /// **'How to play'**
   String get menuHowToPlay;
 
+  /// No description provided for @menuHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Games & history'**
+  String get menuHistory;
+
   /// No description provided for @menuThemeLight.
   ///
   /// In en, this message translates to:
@@ -458,6 +464,24 @@ abstract class AppLocalizations {
   /// **'Menu'**
   String get gameMenu;
 
+  /// No description provided for @gameWinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Congratulations!'**
+  String get gameWinTitle;
+
+  /// No description provided for @gameWinMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You solved this puzzle. Great job!'**
+  String get gameWinMessage;
+
+  /// No description provided for @gameWinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'See summary'**
+  String get gameWinAction;
+
   /// No description provided for @gameHintTechniqueValue.
   ///
   /// In en, this message translates to:
@@ -530,6 +554,12 @@ abstract class AppLocalizations {
   /// **'Next Game'**
   String get summaryNextGame;
 
+  /// No description provided for @summaryHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'View history'**
+  String get summaryHistory;
+
   /// No description provided for @summaryBackToMenu.
   ///
   /// In en, this message translates to:
@@ -571,6 +601,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Score'**
   String get summaryScore;
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match history'**
+  String get historyTitle;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed matches yet.'**
+  String get historyEmpty;
+
+  /// No description provided for @historyPlayedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Played at'**
+  String get historyPlayedAt;
+
+  /// No description provided for @historyDifficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty'**
+  String get historyDifficulty;
+
+  /// No description provided for @historyScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get historyScore;
+
+  /// No description provided for @historyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get historyTime;
+
+  /// No description provided for @historyMistakes.
+  ///
+  /// In en, this message translates to:
+  /// **'Mistakes'**
+  String get historyMistakes;
+
+  /// No description provided for @historyBonuses.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses'**
+  String get historyBonuses;
+
+  /// No description provided for @historyMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoring moves'**
+  String get historyMoves;
+
+  /// No description provided for @historyMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get historyMove;
+
+  /// No description provided for @historyMoveManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get historyMoveManual;
+
+  /// No description provided for @historyMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hint'**
+  String get historyMoveHint;
+
+  /// No description provided for @historyMoveWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong move'**
+  String get historyMoveWrong;
+
+  /// No description provided for @historyBonusRowCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Row completion bonus'**
+  String get historyBonusRowCompletion;
+
+  /// No description provided for @historyBonusColCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Column completion bonus'**
+  String get historyBonusColCompletion;
+
+  /// No description provided for @historyBonusBoxCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Box completion bonus'**
+  String get historyBonusBoxCompletion;
+
+  /// No description provided for @historyBonusCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion bonus'**
+  String get historyBonusCompletion;
+
+  /// No description provided for @historyBonusNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes bonus'**
+  String get historyBonusNoNotes;
+
+  /// No description provided for @historyBonusEfficiency.
+  ///
+  /// In en, this message translates to:
+  /// **'Efficiency bonus'**
+  String get historyBonusEfficiency;
+
+  /// No description provided for @historyBonusTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time bonus'**
+  String get historyBonusTime;
+
+  /// No description provided for @historyPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get historyPoints;
+
+  /// No description provided for @historyRunningScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Running score'**
+  String get historyRunningScore;
+
+  /// No description provided for @historyCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'Combo'**
+  String get historyCombo;
 
   /// No description provided for @techniqueNakedSingle.
   ///
@@ -659,25 +827,25 @@ abstract class AppLocalizations {
   /// No description provided for @hintNakedSingle.
   ///
   /// In en, this message translates to:
-  /// **'Looking at row {row}, column {col}: every other digit is already ruled out by the row, column or box. The only possibility left is {value}.'**
+  /// **'Even without notes, checking row {row}, column {col}, and its 3x3 box leaves only one valid value here: {value}.'**
   String hintNakedSingle(int row, int col, int value);
 
   /// No description provided for @hintHiddenSingleRow.
   ///
   /// In en, this message translates to:
-  /// **'In row {row}, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.'**
+  /// **'In row {row}, digit {value} appears as a candidate in only one position: column {col}. So this cell must be {value}.'**
   String hintHiddenSingleRow(int row, int col, int value);
 
   /// No description provided for @hintHiddenSingleCol.
   ///
   /// In en, this message translates to:
-  /// **'In column {col}, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.'**
+  /// **'In column {col}, digit {value} appears as a candidate in only one position: row {row}. So this cell must be {value}.'**
   String hintHiddenSingleCol(int row, int col, int value);
 
   /// No description provided for @hintHiddenSingleBox.
   ///
   /// In en, this message translates to:
-  /// **'In this 3×3 box, the digit {value} can fit in only one empty cell (row {row}, column {col}). So that cell must be {value}.'**
+  /// **'In this 3x3 box, digit {value} can go in only one place: row {row}, column {col}.'**
   String hintHiddenSingleBox(int row, int col, int value);
 
   /// No description provided for @hintHiddenSingleCell.
@@ -689,73 +857,73 @@ abstract class AppLocalizations {
   /// No description provided for @hintNakedPair.
   ///
   /// In en, this message translates to:
-  /// **'A naked pair elsewhere forces {value} into row {row}, column {col}.'**
+  /// **'A naked pair removes related candidates in this grid state. After those eliminations, row {row}, column {col} resolves to {value}.'**
   String hintNakedPair(int row, int col, int value);
 
   /// No description provided for @hintHiddenPair.
   ///
   /// In en, this message translates to:
-  /// **'A hidden pair reduces the options so row {row}, column {col} must be {value}.'**
+  /// **'A hidden pair narrows candidates in the unit. With those reductions, row {row}, column {col} must be {value}.'**
   String hintHiddenPair(int row, int col, int value);
 
   /// No description provided for @hintPointingPair.
   ///
   /// In en, this message translates to:
-  /// **'A pointing pair in a box eliminates other options, leaving {value} at row {row}, column {col}.'**
+  /// **'A pointing pair removes candidates outside the box. After that elimination, row {row}, column {col} must be {value}.'**
   String hintPointingPair(int row, int col, int value);
 
   /// No description provided for @hintClaimingPair.
   ///
   /// In en, this message translates to:
-  /// **'A claiming pair in a line eliminates other options, leaving {value} at row {row}, column {col}.'**
+  /// **'A claiming pair removes conflicting candidates in the related box. Then row {row}, column {col} resolves to {value}.'**
   String hintClaimingPair(int row, int col, int value);
 
   /// No description provided for @hintNakedTriple.
   ///
   /// In en, this message translates to:
-  /// **'A naked triple clears candidates so row {row}, column {col} must be {value}.'**
+  /// **'A naked triple removes conflicting candidates from peer cells. After that, row {row}, column {col} must be {value}.'**
   String hintNakedTriple(int row, int col, int value);
 
   /// No description provided for @hintHiddenTriple.
   ///
   /// In en, this message translates to:
-  /// **'A hidden triple clears candidates so row {row}, column {col} must be {value}.'**
+  /// **'A hidden triple tightens candidate sets in the unit. With those reductions, row {row}, column {col} must be {value}.'**
   String hintHiddenTriple(int row, int col, int value);
 
   /// No description provided for @hintXWing.
   ///
   /// In en, this message translates to:
-  /// **'An X-Wing pattern on this digit leaves {value} only at row {row}, column {col}.'**
+  /// **'An X-Wing pattern eliminates matching candidates across lines. After that step, row {row}, column {col} resolves to {value}.'**
   String hintXWing(int row, int col, int value);
 
   /// No description provided for @hintSwordfish.
   ///
   /// In en, this message translates to:
-  /// **'A Swordfish pattern on this digit leaves {value} only at row {row}, column {col}.'**
+  /// **'A Swordfish pattern removes linked candidates across multiple lines. Then row {row}, column {col} resolves to {value}.'**
   String hintSwordfish(int row, int col, int value);
 
   /// No description provided for @hintXyWing.
   ///
   /// In en, this message translates to:
-  /// **'An XY-Wing elimination leaves {value} as the only option at row {row}, column {col}.'**
+  /// **'An XY-Wing elimination removes inconsistent candidate combinations. Then {value} is the only option at row {row}, column {col}.'**
   String hintXyWing(int row, int col, int value);
 
   /// No description provided for @hintXyChain.
   ///
   /// In en, this message translates to:
-  /// **'An XY-Chain elimination leaves {value} as the only option at row {row}, column {col}.'**
+  /// **'An XY-Chain elimination reduces connected candidate paths. Then {value} is the only option at row {row}, column {col}.'**
   String hintXyChain(int row, int col, int value);
 
   /// No description provided for @hintColoring.
   ///
   /// In en, this message translates to:
-  /// **'Coloring logic eliminates the other candidates, so row {row}, column {col} is {value}.'**
+  /// **'Coloring logic removes incompatible candidates. After that, row {row}, column {col} must be {value}.'**
   String hintColoring(int row, int col, int value);
 
   /// No description provided for @hintAic.
   ///
   /// In en, this message translates to:
-  /// **'An alternating inference chain leaves {value} at row {row}, column {col}.'**
+  /// **'An alternating inference chain eliminates conflicting candidates. In the resulting state, row {row}, column {col} resolves to {value}.'**
   String hintAic(int row, int col, int value);
 }
 

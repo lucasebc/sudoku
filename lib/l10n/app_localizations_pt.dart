@@ -21,6 +21,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get menuHowToPlay => 'Como jogar';
 
   @override
+  String get menuHistory => 'Jogos e historico';
+
+  @override
   String get menuThemeLight => 'Tema claro';
 
   @override
@@ -208,6 +211,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gameMenu => 'Menu';
 
   @override
+  String get gameWinTitle => 'Parabéns!';
+
+  @override
+  String get gameWinMessage => 'Você concluiu este puzzle. Excelente trabalho!';
+
+  @override
+  String get gameWinAction => 'Ver sumário';
+
+  @override
   String gameHintTechniqueValue(String technique, int value) {
     return '$technique · $value';
   }
@@ -246,6 +258,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get summaryNextGame => 'Próximo jogo';
 
   @override
+  String get summaryHistory => 'Ver historico';
+
+  @override
   String get summaryBackToMenu => 'Voltar ao menu';
 
   @override
@@ -269,28 +284,97 @@ class AppLocalizationsPt extends AppLocalizations {
   String get summaryScore => 'Pontuação';
 
   @override
-  String get techniqueNakedSingle => 'Naked Single';
+  String get historyTitle => 'Historico de partidas';
 
   @override
-  String get techniqueHiddenSingle => 'Hidden Single';
+  String get historyEmpty => 'Ainda nao ha partidas concluidas.';
 
   @override
-  String get techniqueNakedPair => 'Naked Pair';
+  String get historyPlayedAt => 'Jogado em';
 
   @override
-  String get techniqueHiddenPair => 'Hidden Pair';
+  String get historyDifficulty => 'Dificuldade';
 
   @override
-  String get techniquePointingPair => 'Pointing Pair';
+  String get historyScore => 'Pontuacao';
 
   @override
-  String get techniqueClaimingPair => 'Claiming Pair';
+  String get historyTime => 'Tempo';
 
   @override
-  String get techniqueNakedTriple => 'Naked Triple';
+  String get historyMistakes => 'Erros';
 
   @override
-  String get techniqueHiddenTriple => 'Hidden Triple';
+  String get historyBonuses => 'Bonus';
+
+  @override
+  String get historyMoves => 'Jogadas com pontos';
+
+  @override
+  String get historyMove => 'Jogada';
+
+  @override
+  String get historyMoveManual => 'Manual';
+
+  @override
+  String get historyMoveHint => 'Dica';
+
+  @override
+  String get historyMoveWrong => 'Jogada errada';
+
+  @override
+  String get historyBonusRowCompletion => 'Bonus por completar linha';
+
+  @override
+  String get historyBonusColCompletion => 'Bonus por completar coluna';
+
+  @override
+  String get historyBonusBoxCompletion => 'Bonus por completar quadrante';
+
+  @override
+  String get historyBonusCompletion => 'Bonus de conclusao';
+
+  @override
+  String get historyBonusNoNotes => 'Bonus sem rascunhos';
+
+  @override
+  String get historyBonusEfficiency => 'Bonus de eficiencia';
+
+  @override
+  String get historyBonusTime => 'Bonus de tempo';
+
+  @override
+  String get historyPoints => 'Pontos';
+
+  @override
+  String get historyRunningScore => 'Pontuacao acumulada';
+
+  @override
+  String get historyCombo => 'Combo';
+
+  @override
+  String get techniqueNakedSingle => 'Unico candidato';
+
+  @override
+  String get techniqueHiddenSingle => 'Unico oculto';
+
+  @override
+  String get techniqueNakedPair => 'Par nu';
+
+  @override
+  String get techniqueHiddenPair => 'Par oculto';
+
+  @override
+  String get techniquePointingPair => 'Par apontado';
+
+  @override
+  String get techniqueClaimingPair => 'Par de restricao';
+
+  @override
+  String get techniqueNakedTriple => 'Tripla nua';
+
+  @override
+  String get techniqueHiddenTriple => 'Tripla oculta';
 
   @override
   String get techniqueXWing => 'X-Wing';
@@ -312,86 +396,86 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String hintNakedSingle(int row, int col, int value) {
-    return 'Olhando a linha $row, coluna $col: todo outro dígito já está descartado pela linha, coluna ou quadrante. A única possibilidade que resta é $value.';
+    return 'Mesmo sem marcar rascunhos, ao analisar linha $row, coluna $col e quadrante, so $value pode entrar nesta celula.';
   }
 
   @override
   String hintHiddenSingleRow(int row, int col, int value) {
-    return 'Na linha $row, o dígito $value cabe em apenas uma célula vazia (linha $row, coluna $col). Portanto essa célula deve ser $value.';
+    return 'Na linha $row, o numero $value aparece como candidato em apenas uma posicao: coluna $col. Portanto, esta celula deve ser $value.';
   }
 
   @override
   String hintHiddenSingleCol(int row, int col, int value) {
-    return 'Na coluna $col, o dígito $value cabe em apenas uma célula vazia (linha $row, coluna $col). Portanto essa célula deve ser $value.';
+    return 'Na coluna $col, o numero $value aparece como candidato em apenas uma posicao: linha $row. Portanto, esta celula deve ser $value.';
   }
 
   @override
   String hintHiddenSingleBox(int row, int col, int value) {
-    return 'Neste quadrante 3×3, o dígito $value cabe em apenas uma célula vazia (linha $row, coluna $col). Portanto essa célula deve ser $value.';
+    return 'Neste quadrante 3x3, o numero $value so pode ficar em uma posicao: linha $row, coluna $col.';
   }
 
   @override
   String hintHiddenSingleCell(int row, int col, int value) {
-    return 'O dígito $value tem apenas um lugar possível aqui (linha $row, coluna $col).';
+    return 'Para esta celula (linha $row, coluna $col), apenas o numero $value permanece valido.';
   }
 
   @override
   String hintNakedPair(int row, int col, int value) {
-    return 'Um par nu em outro lugar força $value na linha $row, coluna $col.';
+    return 'A tecnica de par nu elimina candidatos relacionados. Depois dessas eliminacoes, a celula da linha $row, coluna $col fica com $value.';
   }
 
   @override
   String hintHiddenPair(int row, int col, int value) {
-    return 'Um par oculto reduz as opções, então a linha $row, coluna $col deve ser $value.';
+    return 'A tecnica de par oculto restringe os candidatos da unidade. Com isso, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintPointingPair(int row, int col, int value) {
-    return 'Um par apontando no quadrante elimina outras opções, deixando $value na linha $row, coluna $col.';
+    return 'O par apontado elimina candidatos fora do quadrante. Apos essa eliminacao, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintClaimingPair(int row, int col, int value) {
-    return 'Um par reivindicando na linha elimina outras opções, deixando $value na linha $row, coluna $col.';
+    return 'O par de restricao elimina candidatos no quadrante correspondente. Com isso, a celula da linha $row, coluna $col fica definida como $value.';
   }
 
   @override
   String hintNakedTriple(int row, int col, int value) {
-    return 'Um trio nu limpa candidatos, então a linha $row, coluna $col deve ser $value.';
+    return 'A tecnica de tripla nua remove candidatos conflitantes. Depois disso, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintHiddenTriple(int row, int col, int value) {
-    return 'Um trio oculto limpa candidatos, então a linha $row, coluna $col deve ser $value.';
+    return 'A tecnica de tripla oculta restringe os candidatos restantes. Com isso, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintXWing(int row, int col, int value) {
-    return 'Um padrão X-Wing neste dígito deixa $value apenas na linha $row, coluna $col.';
+    return 'O padrao X-Wing elimina candidatos equivalentes em outras casas. Apos essa etapa, a celula da linha $row, coluna $col fica com $value.';
   }
 
   @override
   String hintSwordfish(int row, int col, int value) {
-    return 'Um padrão Swordfish neste dígito deixa $value apenas na linha $row, coluna $col.';
+    return 'O padrao Swordfish elimina candidatos em cadeia. Depois dessas eliminacoes, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintXyWing(int row, int col, int value) {
-    return 'Uma eliminação XY-Wing deixa $value como única opção na linha $row, coluna $col.';
+    return 'A eliminacao por XY-Wing remove combinacoes invalidas. Com isso, $value vira a unica opcao na linha $row, coluna $col.';
   }
 
   @override
   String hintXyChain(int row, int col, int value) {
-    return 'Uma eliminação XY-Chain deixa $value como única opção na linha $row, coluna $col.';
+    return 'A eliminacao por XY-Chain reduz os candidatos conectados. Depois disso, $value e a unica opcao na linha $row, coluna $col.';
   }
 
   @override
   String hintColoring(int row, int col, int value) {
-    return 'A lógica de coloração elimina os outros candidatos, então a linha $row, coluna $col é $value.';
+    return 'A tecnica de coloracao remove candidatos inconsistentes. Com isso, a celula da linha $row, coluna $col deve ser $value.';
   }
 
   @override
   String hintAic(int row, int col, int value) {
-    return 'Uma cadeia de inferência alternada deixa $value na linha $row, coluna $col.';
+    return 'A cadeia de inferencia alternada elimina candidatos conflitantes. Ao final, a celula da linha $row, coluna $col fica com $value.';
   }
 }

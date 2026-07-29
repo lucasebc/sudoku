@@ -10,16 +10,19 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n_labels.dart';
 import '../models/game_score.dart';
 import '../utils/app_share.dart';
+import 'game_history_screen.dart';
 
 /// Post-game summary with stats and share image.
 class GameSummaryScreen extends StatefulWidget {
   final GameResult result;
+  final int? focusedHistoryPlayedAtMs;
   final VoidCallback onNextGame;
   final VoidCallback onBackToMenu;
 
   const GameSummaryScreen({
     super.key,
     required this.result,
+    this.focusedHistoryPlayedAtMs,
     required this.onNextGame,
     required this.onBackToMenu,
   });
@@ -52,7 +55,8 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
       final image = await boundary.toImage(pixelRatio: 3);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
-      final opened = await AppShare.shareImagePng(byteData.buffer.asUint8List());
+      final opened =
+          await AppShare.shareImagePng(byteData.buffer.asUint8List());
       if (!opened && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -72,6 +76,16 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
+  }
+
+  void _openHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GameHistoryScreen(
+          focusPlayedAtMs: widget.focusedHistoryPlayedAtMs,
+        ),
+      ),
+    );
   }
 
   @override
@@ -192,28 +206,42 @@ class _GameSummaryScreenState extends State<GameSummaryScreen> {
                   ],
                 ),
               ),
-              FilledButton.icon(
-                onPressed: _sharing ? null : () => _share(context),
-                icon: _sharing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.share_outlined),
-                label: Text(
-                  _sharing ? l10n.summarySharePreparing : l10n.summaryShare,
-                ),
-              ),
-              const SizedBox(height: 10),
-              FilledButton.tonal(
-                onPressed: widget.onNextGame,
-                child: Text(l10n.summaryNextGame),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: widget.onBackToMenu,
-                child: Text(l10n.summaryBackToMenu),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 2.8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _sharing ? null : () => _share(context),
+                    icon: _sharing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.share_outlined),
+                    label: Text(
+                      _sharing ? l10n.summarySharePreparing : l10n.summaryShare,
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: widget.onNextGame,
+                    child: Text(l10n.summaryNextGame),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _openHistory,
+                    icon: const Icon(Icons.history),
+                    label: Text(l10n.summaryHistory),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: widget.onBackToMenu,
+                    icon: const Icon(Icons.home_outlined),
+                    label: Text(l10n.summaryBackToMenu),
+                  ),
+                ],
               ),
             ],
           ),

@@ -130,24 +130,7 @@ class SudokuBoard {
       for (var r = 0; r < size; r++)
         [for (var c = 0; c < size; c++) cells[r][c].value],
     ];
-    final hint = HintEngine().nextPlacement(puzzle);
-    if (hint != null) return hint;
-
-    // Fallback: first editable empty cell from the solution.
-    for (var r = 0; r < size; r++) {
-      for (var c = 0; c < size; c++) {
-        if (!isEditable(r, c)) continue;
-        if (cells[r][c].value != 0) continue;
-        return HintPlacement(
-          row: r,
-          col: c,
-          value: solution[r][c],
-          technique: SolvingTechnique.nakedSingle,
-          unit: HintUnit.cell,
-        );
-      }
-    }
-    return null;
+    return HintEngine().nextPlacement(puzzle);
   }
 
   /// Applies a logical hint when possible; otherwise fills from the solution.
@@ -294,8 +277,7 @@ class SudokuBoard {
         final value = cell.value;
         if (value == 0) continue;
 
-        final wrong =
-            !cell.prefilled && value != solution[row][col];
+        final wrong = !cell.prefilled && value != solution[row][col];
         final conflict = _hasConflict(row, col, value);
         if (wrong || conflict) {
           cell.isError = true;
