@@ -236,13 +236,19 @@ class SudokuBoard {
     for (int row = 0; row < size; row++) {
       for (int col = 0; col < size; col++) {
         final cell = cells[row][col];
-        if (cell.prefilled) continue;
+        // Clues keep their value but must drop any conflict flag they picked
+        // up from a wrong user entry.
+        if (cell.prefilled) {
+          cell.isError = false;
+          continue;
+        }
         cell.value = 0;
         cell.isError = false;
         cell.notes.clear();
         cell.previousNotes = null;
       }
     }
+    _validateBoard();
   }
 
   /// Removes [number] from draft notes in the same row, column and box.

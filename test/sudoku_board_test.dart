@@ -38,8 +38,13 @@ void main() {
       }
       if (emptyRow == null || emptyCol == null) return;
 
-      board.setCell(emptyRow, emptyCol, 3);
-      expect(board.cells[emptyRow][emptyCol].value, equals(3));
+      // Pick a value that is NOT the solution: a correctly filled cell locks
+      // and is intentionally no longer editable.
+      final solved = board.solution[emptyRow][emptyCol];
+      final wrong = solved == 9 ? 1 : solved + 1;
+
+      board.setCell(emptyRow, emptyCol, wrong);
+      expect(board.cells[emptyRow][emptyCol].value, equals(wrong));
 
       board.clearCell(emptyRow, emptyCol);
       expect(board.cells[emptyRow][emptyCol].value, equals(0));
@@ -83,6 +88,68 @@ void main() {
       );
       expect(generated.statistics.finalScore, greaterThanOrEqualTo(0));
       expect(generated.statistics.clueCount, greaterThan(0));
+    });
+  });
+
+  group('reset', () {
+    test('clears conflict flags left on clues by a wrong entry', () {
+      final board = SudokuBoard.generateWithClues(40);
+
+      // Locate a clue plus an editable cell sharing its row.
+      int? clueRow, clueCol, freeCol;
+      outer:
+      for (var r = 0; r < 9; r++) {
+        for (var c = 0; c < 9; c++) {
+          if (!board.cells[r][c].prefilled) continue;
+          for (var c2 = 0; c2 < 9; c2++) {
+            if (c2 != c && board.isEditable(r, c2)) {
+              clueRow = r;
+              clueCol = c;
+              freeCol = c2;
+              break outer;
+            }
+          }
+        }
+      }
+      expect(clueRow, isNotNull);
+
+      // Typing the clue's digit in the same row flags both cells.
+      board.setCell(clueRow!, freeCol!, board.cells[clueRow][clueCol!].value);
+      expect(board.cells[clueRow][clueCol].isError, isTrue);
+
+      board.reset();
+
+      expect(board.cells[clueRow][freeCol].value, 0);
+      expect(board.cells[clueRow][clueCol].isError, isFalse);
+    });
+
+    test('restores the initial state, clearing correct entries too', () {
+      final board = SudokuBoard.generateWithClues(40);
+      final editable = [
+        for (var r = 0; r < 9; r++)
+          for (var c = 0; c < 9; c++)
+            if (!board.cells[r][c].prefilled) (r, c),
+      ];
+
+      // A mix of correct fills, wrong fills and a note.
+      for (var i = 0; i < 3; i++) {
+        final (r, c) = editable[i];
+        board.setCell(r, c, board.solution[r][c]);
+      }
+      for (var i = 3; i < 5; i++) {
+        final (r, c) = editable[i];
+        final solved = board.solution[r][c];
+        board.setCell(r, c, solved == 9 ? 1 : solved + 1);
+      }
+      board.toggleNote(editable[5].$1, editable[5].$2, 5);
+
+      board.reset();
+
+      for (final (r, c) in editable) {
+        expect(board.cells[r][c].value, 0);
+        expect(board.cells[r][c].notes, isEmpty);
+        expect(board.cells[r][c].isError, isFalse);
+      }
     });
   });
 
